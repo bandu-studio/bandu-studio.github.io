@@ -1,0 +1,5 @@
+# GitHub Pages 用的 Jekyll 设置：生成程序和内部文档不发布到网站上
+exclude:
+  - tools
+  - docs
+  - .readable-writing.json

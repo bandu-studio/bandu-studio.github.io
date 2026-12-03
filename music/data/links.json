@@ -1,0 +1,115 @@
+{
+  "说明": "音乐页的平台链接和下载设置。补链接只改这一份，改完跑 python3 tools/build_music.py build 重出页面。链接填上架后的公开页面地址，还没上架的留空字符串。",
+  "release": {
+    "repo": "bandu-studio/bandu-studio.github.io",
+    "tag": "music-2026-12"
+  },
+  "platforms": [
+    {
+      "id": "qishui",
+      "name": "汽水音乐"
+    },
+    {
+      "id": "qq",
+      "name": "QQ 音乐"
+    },
+    {
+      "id": "bilibili",
+      "name": "B 站"
+    },
+    {
+      "id": "netease",
+      "name": "网易云音乐",
+      "planned": true
+    },
+    {
+      "id": "apple",
+      "name": "Apple Music",
+      "planned": true
+    }
+  ],
+  "albums": {
+    "nextstation": {
+      "links": {
+        "qishui": "https://music.douyin.com/qishui/share/album?album_id=7714752236937840676"
+      }
+    },
+    "longroad": {
+      "links": {
+        "qishui": "https://music.douyin.com/qishui/share/album?album_id=7715088508227176489"
+      }
+    },
+    "homeward": {
+      "links": {}
+    },
+    "sichuan-pendi": {
+      "links": {}
+    }
+  },
+  "tracks": {
+    "xiamen-pizz-sea": {
+      "file": "ludao-qingtian",
+      "links": {
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7714752236937857060",
+        "qq": "",
+        "bilibili": ""
+      }
+    },
+    "jinan-spring-pizz": {
+      "file": "quanbian-xiaopao",
+      "links": {
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7715086738813601846",
+        "qq": "",
+        "bilibili": ""
+      }
+    },
+    "kunming-spring-pizz": {
+      "file": "chuncheng-huashi",
+      "links": {
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7715086738813700150",
+        "qq": "",
+        "bilibili": ""
+      }
+    },
+    "metro-tutorial-b-modern-cinematic": {
+      "file": "yibu-yibu-tui-shangqu",
+      "links": {
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7715088508227274793",
+        "qq": "",
+        "bilibili": ""
+      }
+    },
+    "metro-tutorial-c-postrock": {
+      "file": "zai-lushang",
+      "links": {
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7715088508227192873",
+        "qq": "",
+        "bilibili": ""
+      }
+    },
+    "homeward-songbie": {
+      "file": "songbie",
+      "links": {
+        "qishui": "",
+        "qq": "",
+        "bilibili": ""
+      }
+    },
+    "homeward-furusato": {
+      "file": "furusato",
+      "links": {
+        "qishui": "",
+        "qq": "",
+        "bilibili": ""
+      }
+    },
+    "chengdu-cloud-open": {
+      "file": "yunkai-natian",
+      "links": {
+        "qishui": "",
+        "qq": "",
+        "bilibili": ""
+      }
+    }
+  }
+}

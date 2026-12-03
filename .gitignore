@@ -1,0 +1,7 @@
+# 本机设置，含内部主机和路径，不进公开仓库
+tools/local.json
+# 本机写作用的用词表和配置
+docs/用词表.md
+.readable-writing.json
+__pycache__/
+.DS_Store
