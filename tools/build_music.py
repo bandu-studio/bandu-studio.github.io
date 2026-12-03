@@ -9,7 +9,9 @@
   import   → music/data/catalog.json   只留页面要的字段
            → music/img/*.jpg           封面和头像，压成网页尺寸
   previews → music/audio/<合集>/*.m4a  试听版 AAC 128 kbps，在转码机上做
+  share-image → music/img/share.jpg   分享卡片的预览图，1200×630
   build    → music/index.html          读 music/data/ 两份 JSON 生成
+           → index.html                首页的顶栏导航和页尾，照 _data/site.json 重写
   release  → 列出要传到 GitHub Release 的无损文件，--stage 把它们改好名放进一个目录
 
 平台链接、要显示哪几张合集、每首的英文文件名，都在 music/data/links.json。
@@ -18,6 +20,7 @@
 用法：
   python3 tools/build_music.py import --public-json <对外清单.json>
   python3 tools/build_music.py previews
+  uv run --with pillow python3 tools/build_music.py share-image
   python3 tools/build_music.py build
   python3 tools/build_music.py check          # 页面和数据对得上、文件都在、大小没超
   python3 tools/build_music.py release [--stage <目录>]
@@ -43,6 +46,9 @@ import sys
 import tempfile
 from datetime import date
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_nav as site_mod  # noqa: E402  全站顶栏和页尾
 
 ROOT = Path(__file__).resolve().parent.parent
 MUSIC = ROOT / "music"
@@ -98,6 +104,22 @@ def die(msg: str) -> None:
 
 # ---------------------------------------------------------------- import
 
+def credits(m4a: Path) -> dict:
+    """从无损文件的标签里取歌词和原作者。曲作者是半渡旅人自己的，不算原作者。"""
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format_tags", "-of", "json", str(m4a)],
+                       capture_output=True, text=True, check=True)
+    tags = {k.lower(): v for k, v in json.loads(r.stdout).get("format", {}).get("tags", {}).items()}
+    out = {}
+    composer = (tags.get("composer") or "").strip()
+    if composer and composer != ARTIST["name"]:
+        out["composer"] = composer
+        if (tags.get("lyricist") or "").strip():
+            out["lyricist"] = tags["lyricist"].strip()
+    if (tags.get("lyrics") or "").strip():
+        out["lyrics"] = tags["lyrics"].strip()
+    return out
+
+
 def resize(src: Path, dst: Path, px: int) -> None:
     """照最长边 px 压成 JPEG。用 macOS 自带的 sips，小图，轻活。"""
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -149,12 +171,14 @@ def cmd_import(a) -> None:
                 "id": t["id"],
                 "title": t["title"],
                 "intro": t.get("intro", ""),
-                "intro_long": t.get("intro_long", ""),
                 "duration_s": t.get("duration_s"),
                 "moods": t.get("moods", []),
                 "instruments": t.get("instruments", []),
+                "key": t.get("key"),
+                "bpm": t.get("bpm"),
                 "slot": slot,
                 "lossless_bytes": lossless.stat().st_size,
+                **credits(lossless),
             })
         out_albums.append({
             "id": aid,
@@ -232,7 +256,20 @@ def cmd_previews(a) -> None:
 
 
 # ---------------------------------------------------------------- build
-# 简介、标语是曲目清单和艺人资料里的原文，照原样上页，页上标 data-lint="skip" 不让写字检查改它
+# 简介、标语、歌词是曲目清单、艺人资料、无损文件标签里的原文，照原样上页，
+# 页上标 data-lint="skip" 不让写字检查改它。
+#
+# 页面上几处取舍：
+# - 「关于这首」每首都有，统一写配器、调性、速度。长介绍只有三首有，不放，免得有的有、有的没有。
+# - 情绪标签：同一张合集里有两首情绪一模一样，标签就分不出歌，全页都不显示。
+# - 平台链接只显示已上架的，没上架的不显示。
+
+ICON_LINK = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" '
+             'stroke-linecap="round" d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>')
+ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg>'
+ICON_PREV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>'
+ICON_NEXT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>'
+
 
 def esc(s) -> str:
     return html.escape(str(s), quote=True)
@@ -259,72 +296,110 @@ def release_url(links, slug: str) -> str:
     return f"https://github.com/{r['repo']}/releases/download/{r['tag']}/{slug}.m4a"
 
 
-def link_row(platforms, got: dict) -> str:
+def live_links(platforms, got: dict) -> str:
+    """只出已上架的平台。"""
     out = []
     for p in platforms:
-        if p.get("planned") and not got.get(p["id"]):
-            continue
         url = (got.get(p["id"]) or "").strip()
         if url:
-            out.append(f'<a class="pf on" href="{esc(url)}" rel="noopener">{esc(p["name"])}</a>')
-        else:
-            out.append(f'<span class="pf off">{esc(p["name"])}<small>未上架</small></span>')
+            out.append(f'<a class="pf" href="{esc(url)}" rel="noopener">{esc(p["name"])}</a>')
     return "".join(out)
 
 
-def render(cat, links) -> str:
-    platforms = links["platforms"]
-    main_pf = [p for p in platforms if not p.get("planned")]
-    planned = [p["name"] for p in platforms if p.get("planned")]
-    all_tracks = [(al, t) for al in cat["albums"] for t in al["tracks"]]
-    n_tracks = len(all_tracks)
-    # 每个平台上架了几首：从 links.json 数出来
-    counts = []
-    for p in main_pf:
-        k = sum(1 for _, t in all_tracks if (links["tracks"][t["id"]]["links"].get(p["id"]) or "").strip())
-        counts.append((p["name"], k))
-    live = [f"{name} {k} 首" for name, k in counts if k]
-    if live:
-        status = "已上架：" + "，".join(live) + f"。共 {n_tracks} 首，其余还在上架。"
-    else:
-        status = f"{n_tracks} 首都还在上架，平台链接上架后补在每首下面。"
-    status += " " + "、".join(planned) + " 以后也会上。" if planned else ""
-
-    nav = "".join(
-        f'<a href="#{esc(al["id"])}">{esc(al["title"])}<small>{len(al["tracks"])} 首</small></a>'
-        for al in cat["albums"]
-    )
-
-    sections = []
+def moods_distinct(cat) -> bool:
     for al in cat["albums"]:
-        rows = []
-        for i, t in enumerate(al["tracks"], 1):
-            lk = links["tracks"][t["id"]]
-            slug = lk["file"]
-            prev = f"audio/{al['id']}/{slug}.m4a"
-            longer = ""
-            if t.get("intro_long"):
-                longer = f'<details class="more"><summary>关于这首</summary><div data-lint="skip">{paras(t["intro_long"])}</div></details>'
-            moods = "".join(f"<li>{esc(m)}</li>" for m in t.get("moods", []))
-            rows.append(f"""
+        seen = set()
+        for t in al["tracks"]:
+            key = tuple(sorted(t.get("moods", [])))
+            if not key or key in seen:
+                return False
+            seen.add(key)
+    return True
+
+
+def status_line(cat, links) -> str:
+    all_tracks = [t for al in cat["albums"] for t in al["tracks"]]
+    parts = []
+    for p in links["platforms"]:
+        k = sum(1 for t in all_tracks if (links["tracks"][t["id"]]["links"].get(p["id"]) or "").strip())
+        if k:
+            parts.append(f"{p['name']} {k} 首")
+    if not parts:
+        return "各平台陆续上架。"
+    return "已上架：" + "、".join(parts) + "，其余平台陆续上架。"
+
+
+def about_html(t) -> str:
+    rows = []
+    if t.get("instruments"):
+        rows.append(("配器", '<ul class="inst">' + "".join(f"<li>{esc(x)}</li>" for x in t["instruments"]) + "</ul>"))
+    if t.get("key"):
+        rows.append(("调性", esc(t["key"])))
+    if t.get("bpm"):
+        rows.append(("速度", esc(f"每分钟 {t['bpm']} 拍")))
+    dl = "".join(f"<dt>{esc(k)}</dt><dd>{v}</dd>" for k, v in rows)
+    return f'<details class="more"><summary>关于这首</summary><dl>{dl}</dl></details>'
+
+
+def track_html(al, t, i, links, show_moods) -> str:
+    lk = links["tracks"][t["id"]]
+    slug = lk["file"]
+    credit = ""
+    if t.get("lyricist") or t.get("composer"):
+        bits = []
+        if t.get("lyricist"):
+            bits.append(f"词 {t['lyricist']}")
+        if t.get("composer"):
+            bits.append(f"曲 {t['composer']}")
+        credit = f'<p class="credit" data-lint="skip">原曲 {esc("，".join(bits))}</p>'
+    moods = ""
+    if show_moods and t.get("moods"):
+        moods = '<ul class="moods" aria-label="情绪">' + "".join(f"<li>{esc(m)}</li>" for m in t["moods"]) + "</ul>"
+    lyrics = ""
+    if t.get("lyrics"):
+        lyrics = (f'<details class="more"><summary>歌词</summary>'
+                  f'<pre class="lyrics" data-lint="skip">{esc(t["lyrics"])}</pre></details>')
+    return f"""
 <li class="track" id="{esc(t['id'])}">
   <img class="tcover" src="img/{esc(slug)}.jpg" alt="《{esc(t['title'])}》封面" width="{TRACK_PX}" height="{TRACK_PX}" loading="lazy">
   <div class="tbody">
-    <h3><span class="no">{i:02d}</span>{esc(t['title'])}<span class="dur">{mmss(t.get('duration_s'))}</span></h3>
+    <h3><span class="no">{i:02d}</span>{esc(t['title'])}<span class="dur">{mmss(t.get('duration_s'))}</span><a class="copy-link" href="#{esc(t['id'])}" aria-label="复制《{esc(t['title'])}》的链接" title="复制这首的链接">{ICON_LINK}</a></h3>
+    {credit}
     <p class="intro" data-lint="skip">{esc(t['intro'])}</p>
-    <ul class="moods" aria-label="情绪">{moods}</ul>
-    <audio controls preload="none" src="{esc(prev)}">你的浏览器放不了试听，可以去下面的平台听。</audio>
-    <div class="pfs" aria-label="在哪听">{link_row(platforms, lk.get('links', {}))}</div>
-    <a class="dl" href="{esc(release_url(links, slug))}" download>下载无损版 · Mac · {mb(t['lossless_bytes'])}</a>
-    {longer}
+    {moods}
+    <div class="actions">
+      <a class="play" href="audio/{esc(al['id'])}/{esc(slug)}.m4a" data-track="{esc(t['id'])}" aria-pressed="false">{ICON_PLAY}<span>试听</span></a>
+      {live_links(links['platforms'], lk.get('links', {}))}
+      <a class="dl" href="{esc(release_url(links, slug))}" download>下载无损版 · Mac · {mb(t['lossless_bytes'])}</a>
+    </div>
+    {lyrics}
+    {about_html(t)}
   </div>
-</li>""")
-        al_links = links["albums"].get(al["id"], {}).get("links", {})
-        al_pf = "".join(
-            f'<a class="pf on" href="{esc(u)}" rel="noopener">{esc(p["name"])}</a>'
-            for p in platforms for u in [(al_links.get(p["id"]) or "").strip()] if u
-        )
-        al_pf_html = f'<div class="pfs">{al_pf}</div>' if al_pf else ""
+</li>"""
+
+
+def render(cat, links, site) -> str:
+    base = site["url"].rstrip("/") + "/music/"
+    show_moods = moods_distinct(cat)
+    n_tracks = sum(len(al["tracks"]) for al in cat["albums"])
+
+    nav = "".join(
+        f'<li><a href="#{esc(al["id"])}">{esc(al["title"])}<small>{len(al["tracks"])} 首</small></a></li>'
+        for al in cat["albums"]
+    )
+    sections, player_tracks = [], []
+    for al in cat["albums"]:
+        rows = []
+        for i, t in enumerate(al["tracks"], 1):
+            rows.append(track_html(al, t, i, links, show_moods))
+            slug = links["tracks"][t["id"]]["file"]
+            player_tracks.append({
+                "id": t["id"], "title": t["title"], "album": al["id"], "albumTitle": al["title"],
+                "src": f"audio/{al['id']}/{slug}.m4a", "cover": f"img/{slug}.jpg",
+                "coverAbs": f"{base}img/{slug}.jpg", "duration": t.get("duration_s"),
+            })
+        al_pf = live_links(links["platforms"], links["albums"].get(al["id"], {}).get("links", {}))
+        al_pf_html = f'<div class="actions">{al_pf}</div>' if al_pf else ""
         sections.append(f"""
 <section class="album" id="{esc(al['id'])}" aria-labelledby="h-{esc(al['id'])}">
   <div class="ahead">
@@ -333,6 +408,7 @@ def render(cat, links) -> str:
       <p class="kicker">合集 · {len(al['tracks'])} 首</p>
       <h2 id="h-{esc(al['id'])}">{esc(al['title'])}</h2>
       <div class="aintro" data-lint="skip">{paras(al['intro'])}</div>
+      <p><button class="play-all" type="button" data-album="{esc(al['id'])}">{ICON_PLAY}播放整张</button></p>
       {al_pf_html}
     </div>
   </div>
@@ -340,107 +416,57 @@ def render(cat, links) -> str:
   </ol>
 </section>""")
 
-    return PAGE_TMPL.format(
+    data_json = json.dumps({"artist": ARTIST["name"], "tracks": player_tracks}, ensure_ascii=False)
+    data_json = data_json.replace("</", "<\\/")
+    page = PAGE_TMPL.format(
         name=esc(ARTIST["name"]),
         tagline=esc(ARTIST["tagline"]),
-        status=esc(status),
+        desc=esc(SHARE_DESC),
+        base=esc(base),
+        status=esc(status_line(cat, links)),
         nav=nav,
         sections="".join(sections),
-        updated=esc(cat["updated"]),
-        n_albums=len(cat["albums"]),
-        n_tracks=n_tracks,
+        data_json=data_json,
+        icon_prev=ICON_PREV, icon_play=ICON_PLAY, icon_next=ICON_NEXT,
     )
+    extra = (f'<p>{esc(AI_NOTE)}</p>'
+             f'<p>{len(cat["albums"])} 张合集，{n_tracks} 首。更新于 {esc(cat["updated"])}。</p>')
+    return site_mod.fill(page, site, "/music/", extra)
 
+
+SHARE_DESC = "半渡旅人的歌：走一站，写一首。在线试听，找各平台链接，Mac 上下载无损版。"
+AI_NOTE = "曲子由 AI 辅助创作。"
 
 PAGE_TMPL = """<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="半渡旅人的歌：在线试听，找各平台链接，Mac 上下载无损版。">
 <title>半渡旅人 · 音乐</title>
+<meta name="description" content="{desc}">
+<link rel="canonical" href="{base}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="半渡">
+<meta property="og:title" content="半渡旅人 · 音乐">
+<meta property="og:description" content="{desc}">
+<meta property="og:url" content="{base}">
+<meta property="og:image" content="{base}img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="半渡旅人的头像和四张合集封面">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="半渡旅人 · 音乐">
+<meta name="twitter:description" content="{desc}">
+<meta name="twitter:image" content="{base}img/share.jpg">
 <link rel="icon" href="img/avatar.jpg">
-<!-- 这一页由 tools/build_music.py 生成，不手改。改链接改 music/data/links.json。 -->
-<style>
-  :root {{
-    --bg: #f7f5f0; --card: #fffdf8; --fg: #1f2328; --muted: #565b61;
-    --line: #ddd7cb; --accent: #2f5d62; --accent-fg: #ffffff; --chip: #ece7dc;
-    --off: #6b6f74;
-  }}
-  @media (prefers-color-scheme: dark) {{
-    :root {{
-      --bg: #14161a; --card: #1c1f24; --fg: #ece9e2; --muted: #a9adb3;
-      --line: #33373e; --accent: #8cc7c0; --accent-fg: #10201f; --chip: #262a30;
-      --off: #9a9ea4;
-    }}
-  }}
-  * {{ box-sizing: border-box; }}
-  html {{ -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }}
-  body {{
-    margin: 0; background: var(--bg); color: var(--fg);
-    font: 16px/1.75 -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  }}
-  a {{ color: var(--accent); }}
-  a:focus-visible, summary:focus-visible, audio:focus-visible {{ outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }}
-  .wrap {{ max-width: 960px; margin: 0 auto; padding: 0 16px; }}
-  header.artist {{ padding: 56px 0 24px; display: flex; gap: 24px; align-items: center; }}
-  header.artist img {{ width: 112px; height: 112px; border-radius: 50%; object-fit: cover; flex: none; border: 1px solid var(--line); }}
-  header.artist h1 {{ margin: 0; font-size: 28px; line-height: 1.3; letter-spacing: .08em; }}
-  header.artist .tagline {{ margin: 6px 0 0; font-size: 18px; color: var(--muted); }}
-  .home {{ display: inline-block; margin-top: 20px; font-size: 14px; color: var(--muted); }}
-  .notes {{ display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 8px 0 24px; }}
-  .note {{ background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; }}
-  .note h2 {{ margin: 0 0 6px; font-size: 16px; }}
-  .note p {{ margin: 0 0 6px; font-size: 15px; color: var(--muted); max-width: 38rem; }}
-  .note p:last-child {{ margin-bottom: 0; }}
-  nav.albums {{ display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }}
-  nav.albums a {{ text-decoration: none; color: var(--fg); background: var(--chip); border-radius: 999px; padding: 6px 14px; font-size: 15px; }}
-  nav.albums small {{ color: var(--muted); margin-left: 6px; font-size: 13px; }}
-  section.album {{ padding: 48px 0 8px; border-top: 1px solid var(--line); margin-top: 32px; }}
-  .ahead {{ display: grid; grid-template-columns: 240px 1fr; gap: 28px; align-items: start; }}
-  .acover {{ width: 100%; height: auto; border-radius: 10px; display: block; box-shadow: 0 6px 24px rgba(0,0,0,.12); }}
-  .kicker {{ margin: 0; font-size: 14px; color: var(--muted); letter-spacing: .06em; }}
-  .ameta h2 {{ margin: 2px 0 12px; font-size: 26px; line-height: 1.3; }}
-  .aintro p {{ margin: 0 0 12px; max-width: 38rem; }}
-  ol.tracks {{ list-style: none; margin: 32px 0 0; padding: 0; display: grid; gap: 16px; }}
-  .track {{ display: grid; grid-template-columns: 120px 1fr; gap: 20px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }}
-  .tcover {{ width: 120px; height: 120px; border-radius: 8px; object-fit: cover; display: block; }}
-  .tbody {{ min-width: 0; }}
-  .track h3 {{ margin: 0; font-size: 18px; line-height: 1.4; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }}
-  .track .no {{ font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }}
-  .track .dur {{ font-size: 14px; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }}
-  .track .intro {{ margin: 6px 0 8px; max-width: 38rem; }}
-  ul.moods {{ list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 6px; }}
-  ul.moods li {{ font-size: 13px; background: var(--chip); color: var(--muted); border-radius: 6px; padding: 1px 8px; }}
-  audio {{ width: 100%; max-width: 520px; height: 40px; display: block; margin: 0 0 12px; }}
-  .pfs {{ display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }}
-  .pf {{ font-size: 14px; border-radius: 8px; padding: 4px 12px; border: 1px solid var(--line); text-decoration: none; }}
-  .pf.on {{ color: var(--fg); background: var(--chip); }}
-  .pf.off {{ color: var(--off); border-style: dashed; }}
-  .pf.off small {{ margin-left: 6px; font-size: 12px; }}
-  .dl {{ display: inline-block; font-size: 15px; text-decoration: none; background: var(--accent); color: var(--accent-fg); border-radius: 8px; padding: 6px 14px; }}
-  .dl:hover {{ filter: brightness(1.08); }}
-  details.more {{ margin-top: 12px; }}
-  details.more summary {{ cursor: pointer; color: var(--muted); font-size: 15px; }}
-  details.more p {{ margin: 8px 0 0; max-width: 38rem; font-size: 15px; }}
-  footer {{ margin: 56px 0 40px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }}
-  @media (max-width: 720px) {{
-    header.artist {{ padding-top: 36px; gap: 16px; }}
-    header.artist img {{ width: 80px; height: 80px; }}
-    header.artist .tagline {{ font-size: 16px; }}
-    .notes {{ grid-template-columns: 1fr; }}
-    .ahead {{ grid-template-columns: 1fr; gap: 16px; }}
-    .acover {{ max-width: 280px; }}
-    .track {{ display: block; padding: 14px; }}
-    .tcover {{ float: left; width: 72px; height: 72px; margin: 4px 14px 6px 0; }}
-    .track .intro {{ margin-bottom: 10px; }}
-    ul.moods, .track audio {{ clear: both; }}
-    .track audio {{ max-width: none; }}
-  }}
-</style>
+<link rel="apple-touch-icon" href="img/avatar.jpg">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="music.css">
+<!-- 这一页由 tools/build_music.py 生成，不手改。改链接改 music/data/links.json，改导航改 _data/site.json。 -->
 </head>
 <body>
+<header><!-- site:nav --><!-- /site:nav --></header>
 <div class="wrap">
 <header class="artist">
   <img src="img/avatar.jpg" alt="半渡旅人头像" width="320" height="320">
@@ -453,7 +479,7 @@ PAGE_TMPL = """<!doctype html>
 <div class="notes">
   <div class="note">
     <h2>在哪听</h2>
-    <p>每首都能在这页直接试听。{status}</p>
+    <p>每首都能在这页试听，也能点「播放整张」连着听。{status}</p>
   </div>
   <div class="note">
     <h2>下载无损版</h2>
@@ -461,28 +487,53 @@ PAGE_TMPL = """<!doctype html>
     <p>iPhone 不能从网页直接导进音乐 App，只有 Mac 能。</p>
   </div>
 </div>
-<nav class="albums" aria-label="合集">{nav}</nav>
+<nav class="albums" aria-label="合集"><ul>{nav}</ul></nav>
 {sections}
 </main>
-<footer>
-  <p>{n_albums} 张合集，{n_tracks} 首。更新于 {updated}。<a href="/">回到半渡</a></p>
-</footer>
 </div>
-<script>
-  // 一次只放一首：点开一首，别的停下
-  document.addEventListener('play', function (e) {{
-    document.querySelectorAll('audio').forEach(function (a) {{ if (a !== e.target) a.pause(); }});
-  }}, true);
-</script>
+<!-- site:footer --><!-- /site:footer -->
+<div class="player" role="region" aria-label="播放条">
+  <div class="player-in">
+    <img class="p-cover" src="img/avatar.jpg" alt="" width="48" height="48">
+    <div class="p-meta" aria-live="polite">
+      <div class="p-title">选一首开始听</div>
+      <div class="p-sub">{name}</div>
+    </div>
+    <div class="p-ctrl">
+      <button class="p-prev" type="button" aria-label="上一首" disabled>{icon_prev}</button>
+      <button class="p-toggle" type="button" aria-label="播放">{icon_play}</button>
+      <button class="p-next" type="button" aria-label="下一首" disabled>{icon_next}</button>
+    </div>
+    <div class="p-prog">
+      <span class="p-cur">0:00</span>
+      <input class="p-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="播放进度">
+      <span class="p-dur">0:00</span>
+    </div>
+  </div>
+</div>
+<div class="toast" role="status" aria-live="polite"></div>
+<script type="application/json" id="music-data">{data_json}</script>
+<script src="player.js" defer></script>
 </body>
 </html>
 """
 
 
+HOME = ROOT / "index.html"
+
+
+def build_all():
+    cat, links, site = load(CATALOG), load(LINKS), site_mod.load()
+    music = render(cat, links, site)
+    home = site_mod.fill(HOME.read_text(encoding="utf-8"), site, "/")
+    return cat, links, music, home
+
+
 def cmd_build(a) -> None:
-    cat, links = load(CATALOG), load(LINKS)
-    PAGE.write_text(render(cat, links), encoding="utf-8")
-    print(f"写了 {PAGE.relative_to(ROOT)}")
+    cat, links, music, home = build_all()
+    PAGE.write_text(music, encoding="utf-8")
+    HOME.write_text(home, encoding="utf-8")
+    print(f"写了 {PAGE.relative_to(ROOT)}、{HOME.relative_to(ROOT)}")
     problems = check(cat, links)
     if problems:
         die("\n".join(problems))
@@ -514,6 +565,9 @@ def check(cat, links) -> list[str]:
         for pid in lk.get("links", {}):
             if pid not in known:
                 bad.append(f"links.json 里 {tid} 用了没登记的平台 {pid}")
+    share = IMG / "share.jpg"
+    if not share.exists():
+        bad.append("缺分享图 music/img/share.jpg，跑 share-image")
     for p in IMG.glob("*.jpg"):
         if p.stat().st_size > IMG_MAX:
             bad.append(f"图太大：{p.relative_to(ROOT)} {p.stat().st_size // 1024} KB")
@@ -524,13 +578,51 @@ def check(cat, links) -> list[str]:
 
 
 def cmd_check(a) -> None:
-    cat, links = load(CATALOG), load(LINKS)
+    cat, links, music, home = build_all()
     bad = check(cat, links)
-    if PAGE.read_text(encoding="utf-8") != render(cat, links):
+    if PAGE.read_text(encoding="utf-8") != music:
         bad.append("music/index.html 和数据对不上，跑 python3 tools/build_music.py build")
+    if HOME.read_text(encoding="utf-8") != home:
+        bad.append("index.html 的导航和 _data/site.json 对不上，跑 python3 tools/build_music.py build")
     if bad:
         die("\n".join(bad))
     print("音乐页检查通过")
+
+
+# ---------------------------------------------------------------- share image
+
+def cmd_share_image(a) -> None:
+    """分享卡片的预览图，1200×630：左边下一站合集封面，右边头像、名字、标语和另三张合集封面。
+    要 Pillow：uv run --with pillow python3 tools/build_music.py share-image
+    字体路径在 tools/local.json 的 font。"""
+    from PIL import Image, ImageDraw, ImageFont
+
+    cat = load(CATALOG)
+    font_path = local()["font"]
+    W, H = 1200, 630
+    img = Image.new("RGB", (W, H), (247, 245, 240))
+    d = ImageDraw.Draw(img)
+    ids = [al["id"] for al in cat["albums"]]
+    big = Image.open(IMG / f"album-{ids[0]}.jpg").convert("RGB").resize((510, 510), Image.LANCZOS)
+    img.paste(big, (60, 60))
+    av = Image.open(IMG / "avatar.jpg").convert("RGB").resize((132, 132), Image.LANCZOS)
+    mask = Image.new("L", (132, 132), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, 131, 131), fill=255)
+    img.paste(av, (630, 60), mask)
+    f_name = ImageFont.truetype(font_path, 68, index=0)
+    f_tag = ImageFont.truetype(font_path, 30, index=0)
+    f_url = ImageFont.truetype(font_path, 24, index=0)
+    d.text((630, 214), ARTIST["name"], font=f_name, fill=(31, 35, 40))
+    d.text((630, 310), ARTIST["tagline"], font=f_tag, fill=(86, 91, 97))
+    x = 630
+    for aid in ids[1:4]:
+        c = Image.open(IMG / f"album-{aid}.jpg").convert("RGB").resize((150, 150), Image.LANCZOS)
+        img.paste(c, (x, 380))
+        x += 170
+    d.text((630, 548), "bandu.studio/music", font=f_url, fill=(47, 93, 98))
+    out = IMG / "share.jpg"
+    img.save(out, "JPEG", quality=85, optimize=True, progressive=True)
+    print(f"写了 {out.relative_to(ROOT)}  {out.stat().st_size // 1024} KB")
 
 
 # ---------------------------------------------------------------- release
@@ -569,13 +661,14 @@ def main() -> None:
     s = sub.add_parser("previews")
     s.add_argument("--data-root")
     s.add_argument("--force", action="store_true")
+    sub.add_parser("share-image")
     sub.add_parser("build")
     sub.add_parser("check")
     s = sub.add_parser("release")
     s.add_argument("--data-root")
     s.add_argument("--stage")
     a = ap.parse_args()
-    {"import": cmd_import, "previews": cmd_previews, "build": cmd_build,
+    {"import": cmd_import, "previews": cmd_previews, "build": cmd_build, "share-image": cmd_share_image,
      "check": cmd_check, "release": cmd_release}[a.cmd](a)
 
 

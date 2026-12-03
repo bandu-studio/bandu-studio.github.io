@@ -6,28 +6,29 @@
 <meta name="color-scheme" content="light dark">
 <title>半渡</title>
 <link rel="icon" href="data:,">
+<link rel="stylesheet" href="assets/site.css">
 <style>
-  :root { --bg: #f7f5f0; --fg: #1f2328; --muted: #5c6166; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #14161a; --fg: #ece9e2; --muted: #a3a7ad; }
+  body { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; }
+  main {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 1rem; padding: 1.5rem 16px; text-align: center;
   }
-  * { box-sizing: border-box; margin: 0; }
-  body {
-    min-height: 100vh; min-height: 100svh;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 1rem; padding: 1.5rem; text-align: center;
-    background: var(--bg); color: var(--fg);
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  h1 { margin: 0; font-size: 2.5rem; font-weight: 600; letter-spacing: .3em; text-indent: .3em; }
+  main p { margin: 0; font-size: 1.0625rem; color: var(--muted); }
+  a.enter {
+    display: inline-block; margin-top: .5rem; padding: .5rem 1.25rem;
+    border: 1px solid currentColor; border-radius: 999px; color: var(--fg); text-decoration: none;
   }
-  h1 { font-size: 2.5rem; font-weight: 600; letter-spacing: .3em; text-indent: .3em; }
-  p { font-size: 1.0625rem; line-height: 1.7; color: var(--muted); }
-  a.enter { display: inline-block; margin-top: .5rem; padding: .5rem 1.25rem; border: 1px solid currentColor; border-radius: 999px; color: var(--fg); text-decoration: none; font-size: 1rem; }
-  a.enter:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
+  .site-footer { margin-top: 0; width: 100%; }
 </style>
 </head>
 <body>
+<header><!-- site:nav --><nav class="site-nav" aria-label="全站"><a class="site-brand" href="/">半渡</a><ul><li><a href="/" aria-current="page">首页</a></li><li><a href="/music/">音乐</a></li></ul></nav><!-- /site:nav --></header>
+<main>
   <h1>半渡</h1>
   <p>网站在建。</p>
   <a class="enter" href="music/">听半渡旅人的歌</a>
+</main>
+<!-- site:footer --><footer class="site-footer"><p class="site-copy">© 2026 半渡旅人</p></footer><!-- /site:footer -->
 </body>
 </html>

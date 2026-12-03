@@ -1,0 +1,40 @@
+/* 全站共用：颜色、顶栏导航、页尾。首页和音乐页都引这一份。 */
+:root {
+  --bg: #f7f5f0; --card: #fffdf8; --fg: #1f2328; --muted: #565b61;
+  --line: #ddd7cb; --accent: #2f5d62; --accent-fg: #ffffff; --chip: #ece7dc;
+  --bar: rgba(247, 245, 240, .92); --shadow: 0 6px 24px rgba(0, 0, 0, .12);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14161a; --card: #1c1f24; --fg: #ece9e2; --muted: #a9adb3;
+    --line: #33373e; --accent: #8cc7c0; --accent-fg: #10201f; --chip: #262a30;
+    --bar: rgba(20, 22, 26, .92); --shadow: 0 6px 24px rgba(0, 0, 0, .4);
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font: 16px/1.75 -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+
+.site-nav {
+  max-width: 960px; margin: 0 auto; padding: 14px 16px;
+  display: flex; align-items: center; gap: 20px;
+}
+.site-brand { font-weight: 600; letter-spacing: .3em; color: var(--fg); text-decoration: none; font-size: 18px; }
+.site-nav ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; }
+.site-nav li a {
+  display: block; padding: 4px 12px; border-radius: 999px;
+  color: var(--muted); text-decoration: none; font-size: 15px;
+}
+.site-nav li a:hover { color: var(--fg); }
+.site-nav li a[aria-current="page"] { color: var(--fg); background: var(--chip); }
+
+.site-footer {
+  max-width: 960px; margin: 56px auto 0; padding: 20px 16px 40px;
+  border-top: 1px solid var(--line); font-size: 14px; color: var(--muted);
+}
+.site-footer p { margin: 0 0 4px; }
