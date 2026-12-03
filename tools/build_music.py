@@ -565,6 +565,9 @@ def check(cat, links) -> list[str]:
         for pid in lk.get("links", {}):
             if pid not in known:
                 bad.append(f"links.json 里 {tid} 用了没登记的平台 {pid}")
+    for name in site_mod.load().get("keep_files", {}):
+        if not (ROOT / name).exists():
+            bad.append(f"缺 {name}：_data/site.json 的 keep_files 写了它不能删")
     share = IMG / "share.jpg"
     if not share.exists():
         bad.append("缺分享图 music/img/share.jpg，跑 share-image")

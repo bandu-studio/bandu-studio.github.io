@@ -14,5 +14,8 @@
   "footer": {
     "copyright": "© 2026 半渡旅人",
     "contact": ""
+  },
+  "keep_files": {
+    "d34b98191571c2b75428badf406902a8.txt": "微信的域名认证文件。微信 2026-12-04 拦了 bandu.studio，靠它解封。不能删、不能改内容，tools/build_music.py check 会核它在。"
   }
 }
