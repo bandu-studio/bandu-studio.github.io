@@ -110,6 +110,30 @@
         "qq": "",
         "bilibili": ""
       }
+    },
+    "homeward-aura-lea": {
+      "file": "aura-lea",
+      "links": {
+        "qishui": "",
+        "qq": "",
+        "bilibili": ""
+      }
+    },
+    "homeward-aura-lee": {
+      "file": "aura-lee",
+      "links": {
+        "qishui": "",
+        "qq": "",
+        "bilibili": ""
+      }
+    },
+    "homeward-maid-of-golden-hair": {
+      "file": "maid-of-golden-hair",
+      "links": {
+        "qishui": "",
+        "qq": "",
+        "bilibili": ""
+      }
     }
   }
 }

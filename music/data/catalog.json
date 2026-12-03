@@ -142,7 +142,7 @@
       "id": "homeward",
       "title": "Homeward",
       "artist": "半渡旅人",
-      "intro": "「Homeward」是半渡旅人重新编唱的老歌，写给在路上、想家的人。\n\n《送别》从一架钢琴开始，女声轻轻唱「长亭外，古道边」，弦乐一层层长成整个乐团。《故郷》用日文唱，锡口哨和竖琴起头，小提琴接过旋律，像走回小时候的山和河。\n\n两首都是百年前的老歌，词曲作者早已过世，歌已经属于所有人。适合旅途、思乡、睡前听，也适合给旅行和送别的视频配乐。",
+      "intro": "「Homeward」是半渡旅人重新编唱的老歌，写给在路上、想家的人。\n\n《送别》从一架钢琴开始，女声轻轻唱「长亭外，古道边」，弦乐一层层长成整个乐团。《故郷》用日文唱，锡口哨和竖琴起头，小提琴接过旋律，像走回小时候的山和河。\n\n《Aura Lea》是 1861 年的美国老歌，春天柳树上的黑鸟、金发的姑娘和燕子，三个后摇版本，一个比一个推得满：《Aura Lea》《Aura Lee》是男声，《Maid of Golden Hair》是女声。\n\n这些都是一百多年前的老歌，词曲作者早已过世，歌已经属于所有人。适合旅途、思乡、睡前听，也适合给旅行和送别的视频配乐。",
       "tracks": [
         {
           "id": "homeward-songbie",
@@ -165,7 +165,7 @@
           "key": "D 大调",
           "bpm": 66,
           "slot": "送别",
-          "lossless_bytes": 19358582,
+          "lossless_bytes": 19671391,
           "composer": "John P. Ordway",
           "lyricist": "李叔同",
           "lyrics": "长亭外 古道边\n芳草碧连天\n晚风拂柳笛声残\n夕阳山外山\n天之涯 地之角\n知交半零落\n一壶浊酒尽余欢\n今宵别梦寒"
@@ -195,6 +195,84 @@
           "composer": "岡野貞一",
           "lyricist": "高野辰之",
           "lyrics": "うさぎおいし かのやま\nこぶなつりし かのかわ\nゆめはいまも めぐりて\nわすれがたき ふるさと\n\nいかにいます ちちはは\nつつがなしや ともがき\nあめにかぜに つけても\nおもいいずる ふるさと\n\nこころざしを はたして\nいつのひにか かえらん\nやまはあおき ふるさと\nみずはきよき ふるさと"
+        },
+        {
+          "id": "homeward-aura-lea",
+          "title": "Aura Lea",
+          "intro": "干净的电吉他和钢琴起头，男声轻唱春天柳树上的黑鸟，鼓和吉他一层层推上来，中段吉他独奏，最后两遍副歌唱满。",
+          "duration_s": 187.479,
+          "moods": [
+            "温柔",
+            "怀旧",
+            "开阔"
+          ],
+          "instruments": [
+            "男声",
+            "电吉他",
+            "钢琴",
+            "贝斯",
+            "鼓",
+            "铺底音色"
+          ],
+          "key": "G 大调",
+          "bpm": 72,
+          "slot": "Aura Lea",
+          "lossless_bytes": 23452404,
+          "composer": "George R. Poulton",
+          "lyricist": "W. W. Fosdick",
+          "lyrics": "When the blackbird in the spring\nOn the willow tree\nSat and rocked, I heard him sing\nSinging Aura Lea\n\nAura Lea, Aura Lea\nMaid of golden hair\nSunshine came along with thee\nAnd swallows in the air\n\nWhen the mistletoe was green\nMidst the winter's snows\nSunshine in thy face was seen\nKissing lips of rose\n\nAura Lea, Aura Lea\nTake my golden ring\nLove and light return with thee\nAnd swallows with the spring"
+        },
+        {
+          "id": "homeward-aura-lee",
+          "title": "Aura Lee",
+          "intro": "男声和电吉他慢慢起来，副歌一句「Aura Lea」反复，一层层推到最满，像在路上想起春天的人。",
+          "duration_s": 187.199,
+          "moods": [
+            "温柔",
+            "怀旧",
+            "开阔"
+          ],
+          "instruments": [
+            "男声",
+            "电吉他",
+            "钢琴",
+            "贝斯",
+            "鼓",
+            "铺底音色"
+          ],
+          "key": "G 大调",
+          "bpm": 72,
+          "slot": "Aura Lee",
+          "lossless_bytes": 22174074,
+          "composer": "George R. Poulton",
+          "lyricist": "W. W. Fosdick",
+          "lyrics": "When the blackbird in the spring\nOn the willow tree\nSat and rocked, I heard him sing\nSinging Aura Lea\n\nAura Lea, Aura Lea\nMaid of golden hair\nSunshine came along with thee\nAnd swallows in the air\n\nWhen the mistletoe was green\nMidst the winter's snows\nSunshine in thy face was seen\nKissing lips of rose\n\nAura Lea, Aura Lea\nTake my golden ring\nLove and light return with thee\nAnd swallows with the spring"
+        },
+        {
+          "id": "homeward-maid-of-golden-hair",
+          "title": "Maid of Golden Hair",
+          "intro": "女声轻唱，闪着回声的吉他和钢琴铺开，鼓慢慢进来，最后一遍副歌像一面吉他墙推上去。",
+          "duration_s": 187.359,
+          "moods": [
+            "温柔",
+            "怀旧",
+            "开阔"
+          ],
+          "instruments": [
+            "女声",
+            "电吉他",
+            "钢琴",
+            "贝斯",
+            "鼓",
+            "铺底音色"
+          ],
+          "key": "C 大调",
+          "bpm": 72,
+          "slot": "Maid of Golden Hair",
+          "lossless_bytes": 21270028,
+          "composer": "George R. Poulton",
+          "lyricist": "W. W. Fosdick",
+          "lyrics": "When the blackbird in the spring\nOn the willow tree\nSat and rocked, I heard him sing\nSinging Aura Lea\n\nAura Lea, Aura Lea\nMaid of golden hair\nSunshine came along with thee\nAnd swallows in the air\n\nWhen the mistletoe was green\nMidst the winter's snows\nSunshine in thy face was seen\nKissing lips of rose\n\nAura Lea, Aura Lea\nTake my golden ring\nLove and light return with thee\nAnd swallows with the spring"
         }
       ]
     },
@@ -223,7 +301,7 @@
           "key": "D 小调",
           "bpm": 80,
           "slot": "云开那天",
-          "lossless_bytes": 13564071
+          "lossless_bytes": 13434845
         }
       ]
     }
