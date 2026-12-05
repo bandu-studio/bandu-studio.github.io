@@ -51,7 +51,7 @@ section.album + section.album { border-top: 1px solid var(--line); margin-top: 3
 ol.tracks { list-style: none; margin: 28px 0 0; padding: 0; display: grid; gap: 16px; }
 .track {
   display: grid; grid-template-columns: 120px 1fr; gap: 20px; background: var(--card);
-  border: 1px solid var(--line); border-radius: 14px; padding: 16px; scroll-margin-top: 72px;
+  border: 1px solid var(--line); border-radius: 14px; padding: 16px; scroll-margin-top: 84px;
 }
 .track:target { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .track.is-playing { border-color: var(--accent); }
@@ -60,18 +60,12 @@ ol.tracks { list-style: none; margin: 28px 0 0; padding: 0; display: grid; gap: 
 .track h3 { margin: 0; font-size: 18px; line-height: 1.4; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .track .no { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .track .dur { font-size: 14px; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
-.copy-link {
-  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
-  border-radius: 6px; color: var(--muted); text-decoration: none;
-}
-.copy-link:hover { background: var(--chip); color: var(--fg); }
-.copy-link svg { width: 16px; height: 16px; }
 .credit { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
 .track .intro { margin: 6px 0 10px; max-width: 38rem; }
 ul.moods { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 6px; }
 ul.moods li { font-size: 13px; background: var(--chip); color: var(--muted); border-radius: 6px; padding: 1px 8px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 4px; }
-.play, .dl, .pf {
+.play, .dl, .pf, .share {
   display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 14px; line-height: 1.4;
   border-radius: 8px; padding: 6px 12px; text-decoration: none; cursor: pointer;
 }
@@ -80,7 +74,7 @@ ul.moods li { font-size: 13px; background: var(--chip); color: var(--muted); bor
 .track.is-playing .play { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 .dl { background: var(--accent); color: var(--accent-fg); border: 1px solid var(--accent); }
 .pf { color: var(--fg); background: transparent; border: 1px solid var(--line); }
-.pf:hover, .play:hover { border-color: var(--accent); }
+.pf:hover, .play:hover, .share:hover { border-color: var(--accent); }
 details.more { margin-top: 10px; }
 details.more summary { cursor: pointer; color: var(--muted); font-size: 15px; }
 details.more dl { margin: 8px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; font-size: 15px; }
@@ -132,3 +126,30 @@ ul.inst { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wra
 ul.inst li { font-size: 13px; background: var(--chip); border-radius: 6px; padding: 1px 8px; }
 .play-all { white-space: nowrap; }
 .play-all svg { width: 14px; height: 14px; flex: none; }
+
+/* 分享 */
+.share { color: var(--fg); background: var(--chip); border: 1px solid var(--line); }
+.share svg { width: 14px; height: 14px; }
+@keyframes flash { 0% { box-shadow: 0 0 0 6px var(--accent); } 100% { box-shadow: 0 0 0 2px var(--accent); } }
+.track.is-flash { border-color: var(--accent); animation: flash 1.6s ease-out 2; box-shadow: 0 0 0 2px var(--accent); }
+.share-box {
+  position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .45);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.share-box[hidden] { display: none; }
+.share-card {
+  width: 100%; max-width: 420px; background: var(--card); color: var(--fg);
+  border: 1px solid var(--line); border-radius: 14px; padding: 20px; box-shadow: var(--shadow);
+}
+.share-card h2 { margin: 0 0 8px; font-size: 18px; }
+.share-card p { margin: 0 0 12px; font-size: 15px; color: var(--muted); }
+.share-card .share-url {
+  color: var(--fg); background: var(--chip); border-radius: 8px; padding: 10px 12px;
+  font-size: 15px; word-break: break-all; -webkit-user-select: all; user-select: all;
+}
+.share-close {
+  font: inherit; font-size: 15px; cursor: pointer; width: 100%;
+  background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 8px; padding: 9px 0;
+}
+@media (prefers-reduced-motion: reduce) { .track.is-flash { animation: none; } }
+.toast { width: max-content; max-width: calc(100vw - 32px); border-radius: 12px; text-align: center; }

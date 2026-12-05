@@ -141,25 +141,83 @@
     set('seekforward', function (d) { audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + (d.seekOffset || 10)); });
   }
 
-  // 复制这首的链接
+  // 分享：复制这首的链接。剪贴板写不进时，弹框显示链接让人长按复制
   var toast = $('.toast');
   var toastTimer;
   function say(msg) {
     toast.textContent = msg; toast.classList.add('show');
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 1800);
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 3000);
   }
-  $$('.copy-link').forEach(function (a) {
+  var box = $('.share-box');
+  var boxUrl = $('.share-url', box);
+  var lastFocus = null;
+  function openBox(url) {
+    lastFocus = document.activeElement;
+    boxUrl.textContent = url;
+    box.hidden = false;
+    $('.share-close', box).focus();
+    var r = document.createRange(); r.selectNodeContents(boxUrl);
+    var sel = window.getSelection(); if (sel) { sel.removeAllRanges(); sel.addRange(r); }
+  }
+  function closeBox() {
+    box.hidden = true;
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  $('.share-close', box).addEventListener('click', closeBox);
+  box.addEventListener('click', function (e) { if (e.target === box) closeBox(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !box.hidden) closeBox(); });
+
+  function legacyCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.left = '0'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select(); ta.setSelectionRange(0, text.length);
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+  function copy(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return legacyCopy(text); });
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+  $$('.share[data-share]').forEach(function (a) {
     a.addEventListener('click', function (e) {
       e.preventDefault();
-      var id = a.getAttribute('href').slice(1);
-      var url = location.origin + location.pathname + '#' + id;
+      var id = a.dataset.share;
+      var url = location.href.split('#')[0] + '#' + id;
       history.replaceState(null, '', '#' + id);
-      var done = function () { say('已复制这首的链接'); };
-      var fail = function () { say('地址栏里就是这首的链接'); };
-      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).then(done, fail);
-      else fail();
+      copy(url).then(function (ok) {
+        if (ok) say('链接已复制，粘贴给朋友就能听这首');
+        else openBox(url);
+      });
     });
   });
+
+  // 打开带这首锚点的链接：滚到这首、闪一下。图和字加载完位置会变，再定位一次
+  function land(flash) {
+    var id = decodeURIComponent(location.hash.slice(1));
+    var li = id && document.getElementById(id);
+    if (!li || !li.classList.contains('track')) return;
+    // 页面是平滑滚动，落点要一下到位，不然后面再定位会打断它
+    var root = document.documentElement, prev = root.style.scrollBehavior;
+    root.style.scrollBehavior = 'auto';
+    var margin = parseFloat(getComputedStyle(li).scrollMarginTop) || 0;
+    window.scrollTo(0, li.getBoundingClientRect().top + window.pageYOffset - margin);
+    root.style.scrollBehavior = prev;
+    if (flash) {
+      li.classList.remove('is-flash'); void li.offsetWidth; li.classList.add('is-flash');
+    }
+  }
+  if (location.hash) {
+    land(true);
+    window.addEventListener('load', function () { land(false); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { land(false); });
+  }
+  window.addEventListener('hashchange', function () { land(true); });
 
   // 合集跳转条：亮起当前看到的那张，手机上把它滑进视野
   var chips = $$('nav.albums a');

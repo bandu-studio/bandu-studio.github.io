@@ -264,8 +264,8 @@ def cmd_previews(a) -> None:
 # - 情绪标签：同一张合集里有两首情绪一模一样，标签就分不出歌，全页都不显示。
 # - 平台链接只显示已上架的，没上架的不显示。
 
-ICON_LINK = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" '
-             'stroke-linecap="round" d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>')
+ICON_SHARE = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" '
+              'stroke-linecap="round" stroke-linejoin="round" d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>')
 ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg>'
 ICON_PREV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>'
 ICON_NEXT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>'
@@ -363,13 +363,14 @@ def track_html(al, t, i, links, show_moods) -> str:
 <li class="track" id="{esc(t['id'])}">
   <img class="tcover" src="img/{esc(slug)}.jpg" alt="《{esc(t['title'])}》封面" width="{TRACK_PX}" height="{TRACK_PX}" loading="lazy">
   <div class="tbody">
-    <h3><span class="no">{i:02d}</span>{esc(t['title'])}<span class="dur">{mmss(t.get('duration_s'))}</span><a class="copy-link" href="#{esc(t['id'])}" aria-label="复制《{esc(t['title'])}》的链接" title="复制这首的链接">{ICON_LINK}</a></h3>
+    <h3><span class="no">{i:02d}</span>{esc(t['title'])}<span class="dur">{mmss(t.get('duration_s'))}</span></h3>
     {credit}
     <p class="intro" data-lint="skip">{esc(t['intro'])}</p>
     {moods}
     <div class="actions">
       <a class="play" href="audio/{esc(al['id'])}/{esc(slug)}.m4a" data-track="{esc(t['id'])}" aria-pressed="false">{ICON_PLAY}<span>试听</span></a>
       {live_links(links['platforms'], lk.get('links', {}))}
+      <a class="share" href="#{esc(t['id'])}" data-share="{esc(t['id'])}" aria-label="分享《{esc(t['title'])}》：复制这首的链接">{ICON_SHARE}<span>分享</span></a>
       <a class="dl" href="{esc(release_url(links, slug))}" download>下载无损版 · Mac · {mb(t['lossless_bytes'])}</a>
     </div>
     {lyrics}
@@ -512,6 +513,14 @@ PAGE_TMPL = """<!doctype html>
   </div>
 </div>
 <div class="toast" role="status" aria-live="polite"></div>
+<div class="share-box" role="dialog" aria-modal="true" aria-labelledby="share-box-h" hidden>
+  <div class="share-card">
+    <h2 id="share-box-h">复制这首的链接</h2>
+    <p>这里没法自动复制。长按下面的链接，选「拷贝」，再粘贴给朋友。</p>
+    <p class="share-url" tabindex="0"></p>
+    <button class="share-close" type="button">关闭</button>
+  </div>
+</div>
 <script type="application/json" id="music-data">{data_json}</script>
 <script src="player.js" defer></script>
 </body>
