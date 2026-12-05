@@ -36,7 +36,9 @@ ffmpeg 在哪。字段照 tools/local.example.json 写。环境变量 BANDU_MUSI
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
+import re
 import json
 import os
 import shlex
@@ -370,7 +372,7 @@ def track_html(al, t, i, links, show_moods) -> str:
     <div class="actions">
       <a class="play" href="audio/{esc(al['id'])}/{esc(slug)}.m4a" data-track="{esc(t['id'])}" aria-pressed="false">{ICON_PLAY}<span>试听</span></a>
       {live_links(links['platforms'], lk.get('links', {}))}
-      <a class="share" href="#{esc(t['id'])}" data-share="{esc(t['id'])}" aria-label="分享《{esc(t['title'])}》：复制这首的链接">{ICON_SHARE}<span>分享</span></a>
+      <button class="share" type="button" data-share="{esc(t['id'])}" aria-label="分享《{esc(t['title'])}》：复制这首的链接">{ICON_SHARE}<span>分享</span></button>
       <a class="dl" href="{esc(release_url(links, slug))}" download>下载无损版 · Mac · {mb(t['lossless_bytes'])}</a>
     </div>
     {lyrics}
@@ -429,6 +431,7 @@ def render(cat, links, site) -> str:
         sections="".join(sections),
         data_json=data_json,
         icon_prev=ICON_PREV, icon_play=ICON_PLAY, icon_next=ICON_NEXT,
+        v_site=asset_hash(SITE_CSS), v_css=asset_hash(MUSIC / "music.css"), v_js=asset_hash(MUSIC / "player.js"),
     )
     extra = (f'<p>{esc(AI_NOTE)}</p>'
              f'<p>{len(cat["albums"])} 张合集，{n_tracks} 首。更新于 {esc(cat["updated"])}。</p>')
@@ -462,8 +465,8 @@ PAGE_TMPL = """<!doctype html>
 <meta name="twitter:image" content="{base}img/share.jpg">
 <link rel="icon" href="img/avatar.jpg">
 <link rel="apple-touch-icon" href="img/avatar.jpg">
-<link rel="stylesheet" href="../assets/site.css">
-<link rel="stylesheet" href="music.css">
+<link rel="stylesheet" href="../assets/site.css?v={v_site}">
+<link rel="stylesheet" href="music.css?v={v_css}">
 <!-- 这一页由 tools/build_music.py 生成，不手改。改链接改 music/data/links.json，改导航改 _data/site.json。 -->
 </head>
 <body>
@@ -522,19 +525,31 @@ PAGE_TMPL = """<!doctype html>
   </div>
 </div>
 <script type="application/json" id="music-data">{data_json}</script>
-<script src="player.js" defer></script>
+<script src="player.js?v={v_js}" defer></script>
 </body>
 </html>
 """
 
 
 HOME = ROOT / "index.html"
+SITE_CSS = ROOT / "assets" / "site.css"
+
+
+def asset_hash(p: Path) -> str:
+    """样式和脚本地址后面带内容哈希：文件一改地址就变，手机不会拿缓存的旧文件配新页面。"""
+    return hashlib.sha256(p.read_bytes()).hexdigest()[:10]
+
+
+def home_page(site) -> str:
+    page = HOME.read_text(encoding="utf-8")
+    page = re.sub(r'href="assets/site\.css(\?v=[0-9a-f]+)?"', f'href="assets/site.css?v={asset_hash(SITE_CSS)}"', page)
+    return site_mod.fill(page, site, "/")
 
 
 def build_all():
     cat, links, site = load(CATALOG), load(LINKS), site_mod.load()
     music = render(cat, links, site)
-    home = site_mod.fill(HOME.read_text(encoding="utf-8"), site, "/")
+    home = home_page(site)
     return cat, links, music, home
 
 

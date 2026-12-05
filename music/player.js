@@ -178,22 +178,35 @@
     document.body.removeChild(ta);
     return ok;
   }
-  function copy(text) {
-    if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
-      return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return legacyCopy(text); });
+  // 复制在点击的同一步里同步发起：Safari 内核（iPhone 上的各家浏览器都是）只认用户手势里直接调的剪贴板。
+  // 结果只出一个：复制成了出提示，其余一律出弹框（接口没有、抛错、被拒、迟迟没回音）。
+  function share(url) {
+    var settled = false;
+    function result(ok) {
+      if (settled) return;
+      settled = true;
+      if (ok) say('链接已复制，粘贴给朋友就能听这首');
+      else openBox(url);
     }
-    return Promise.resolve(legacyCopy(text));
+    var p = null;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        p = navigator.clipboard.writeText(url);
+      }
+    } catch (e) { p = null; }
+    if (p && typeof p.then === 'function') {
+      p.then(function () { result(true); }, function () { result(false); });
+      setTimeout(function () { result(false); }, 1500);
+      return;
+    }
+    result(legacyCopy(url));
   }
-  $$('.share[data-share]').forEach(function (a) {
-    a.addEventListener('click', function (e) {
-      e.preventDefault();
-      var id = a.dataset.share;
+  $$('button.share[data-share]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var id = btn.getAttribute('data-share');
       var url = location.href.split('#')[0] + '#' + id;
-      history.replaceState(null, '', '#' + id);
-      copy(url).then(function (ok) {
-        if (ok) say('链接已复制，粘贴给朋友就能听这首');
-        else openBox(url);
-      });
+      share(url);
+      try { history.replaceState(null, '', '#' + id); } catch (e) {}
     });
   });
 

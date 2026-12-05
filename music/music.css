@@ -128,8 +128,9 @@ ul.inst li { font-size: 13px; background: var(--chip); border-radius: 6px; paddi
 .play-all svg { width: 14px; height: 14px; flex: none; }
 
 /* 分享 */
-.share { color: var(--fg); background: var(--chip); border: 1px solid var(--line); }
-.share svg { width: 14px; height: 14px; }
+.share { color: var(--fg); background: var(--chip); border: 1px solid var(--line); -webkit-appearance: none; appearance: none; margin: 0; white-space: nowrap; }
+.share svg { width: 14px; height: 14px; flex: none; }
+.play svg, .dl svg { flex: none; }
 @keyframes flash { 0% { box-shadow: 0 0 0 6px var(--accent); } 100% { box-shadow: 0 0 0 2px var(--accent); } }
 .track.is-flash { border-color: var(--accent); animation: flash 1.6s ease-out 2; box-shadow: 0 0 0 2px var(--accent); }
 .share-box {
