@@ -77,6 +77,14 @@ ARTIST = {
     "tagline": "走一站，写一首；星光不问赶路人。",
 }
 
+# 改过名的合集和曲目：旧号 → 新号。别人存的旧分享链接（#旧号）打开后由 player.js 照这张表跳到新号。
+# 只加不删，旧链接一直能用。
+RENAMED = {
+    "inkdrift": "songci-yuechang",  # 2026-12-06 合集 Inkdrift 改名《宋词粤唱》
+    "inkdrift-dingfengbo": "songci-yuechang-dingfengbo",
+    "inkdrift-dingfengbo-jiugong": "songci-yuechang-dingfengbo-jiugong",
+}
+
 LOCAL = Path(os.environ.get("BANDU_MUSIC_LOCAL") or ROOT / "tools" / "local.json")
 
 
@@ -495,7 +503,7 @@ def render(cat, links, site) -> str:
   </ol>
 </section>""")
 
-    data_json = json.dumps({"artist": ARTIST["name"], "tracks": player_tracks}, ensure_ascii=False)
+    data_json = json.dumps({"artist": ARTIST["name"], "tracks": player_tracks, "renamed": RENAMED}, ensure_ascii=False)
     data_json = data_json.replace("</", "<\\/")
     page = PAGE_TMPL.format(
         name=esc(ARTIST["name"]),
@@ -666,6 +674,12 @@ def check(cat, links) -> list[str]:
         for k in ("original", "lyrics_original", "tune", "credits"):
             if k in lk:
                 bad.append(f"links.json 里 {tid} 存了 {k}：原词、词曲作者、曲调出处的正本在曲目清单，从对外清单导进 catalog.json")
+    live = {al["id"] for al in cat["albums"]} | {t["id"] for al in cat["albums"] for t in al["tracks"]}
+    for old, new in RENAMED.items():
+        if new not in live:
+            bad.append(f"改名表里 {old} → {new}：页面上没有 {new}")
+        if old in live or old in links["albums"] or old in links["tracks"]:
+            bad.append(f"改名表里的旧号 {old} 还在用：catalog.json 或 links.json 里换成 {new}")
     known = {p["id"] for p in links["platforms"]}
     for tid, lk in links["tracks"].items():
         for pid in lk.get("links", {}):

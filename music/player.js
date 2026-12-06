@@ -211,17 +211,31 @@
   });
 
   // 打开带这首锚点的链接：滚到这首、闪一下。图和字加载完位置会变，再定位一次
-  function land(flash) {
+  // 改过名的旧号：照页里的改名表换成新号，地址栏也换成新链接
+  // 合集的新链接由浏览器自己滚过去，旧号的合集链接浏览器找不到，也在这里定位
+  var oldAlbum = false;
+  function current_id() {
     var id = decodeURIComponent(location.hash.slice(1));
+    var renamed = data.renamed || {};
+    if (id && renamed.hasOwnProperty(id)) {
+      id = renamed[id];
+      var el = document.getElementById(id);
+      oldAlbum = !!(el && el.classList.contains('album'));
+      try { history.replaceState(null, '', '#' + id); } catch (e) {}
+    }
+    return id;
+  }
+  function land(flash) {
+    var id = current_id();
     var li = id && document.getElementById(id);
-    if (!li || !li.classList.contains('track')) return;
+    if (!li || !(li.classList.contains('track') || (oldAlbum && li.classList.contains('album')))) return;
     // 页面是平滑滚动，落点要一下到位，不然后面再定位会打断它
     var root = document.documentElement, prev = root.style.scrollBehavior;
     root.style.scrollBehavior = 'auto';
     var margin = parseFloat(getComputedStyle(li).scrollMarginTop) || 0;
     window.scrollTo(0, li.getBoundingClientRect().top + window.pageYOffset - margin);
     root.style.scrollBehavior = prev;
-    if (flash) {
+    if (flash && li.classList.contains('track')) {
       li.classList.remove('is-flash'); void li.offsetWidth; li.classList.add('is-flash');
     }
   }
