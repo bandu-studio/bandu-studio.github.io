@@ -46,6 +46,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from datetime import date
 from pathlib import Path
 
@@ -193,6 +194,7 @@ def cmd_import(a) -> None:
                 "slot": slot,
                 "lossless_bytes": lossless.stat().st_size,
                 **credits(lossless),
+                **{k: t[k] for k in ("composer", "lyrics_original") if t.get(k)},
             })
         out_albums.append({
             "id": aid,
@@ -355,13 +357,18 @@ def about_html(t) -> str:
     return f'<details class="more"><summary>关于这首</summary><dl>{dl}</dl></details>'
 
 
+def phrase_lines(text: str) -> str:
+    """原词照清单逐字出，只在每个标点后换行，好和唱的一句一句对齐。"""
+    return "\n".join(x for x in re.sub(r"([，。？！、；：])\s*", "\\1\n", text).split("\n") if x.strip())
+
+
 def marked(sung: str, orig: str):
     """唱的歌词里和原词不同的字加底色。只标换掉的字，重唱多出来的句子不算不同。返回 HTML 和换了字的句数。"""
     import difflib
     chars = [c for c in sung]
     keep = [i for i, c in enumerate(chars) if not c.isspace()]
     a = "".join(chars[i] for i in keep)
-    b = "".join(c for c in orig if not c.isspace())
+    b = "".join(c for c in orig if not c.isspace() and not unicodedata.category(c).startswith("P"))
     on = [False] * len(chars)
     for op, i1, i2, _j1, _j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
         if op == "replace":
@@ -396,23 +403,26 @@ def track_html(al, t, i, links, show_moods) -> str:
             bits.append(f"词 {t['lyricist']}")
         bits.append(f"曲 {t['composer']}")
         credit = f'<p class="credit" data-lint="skip">原曲 {esc("，".join(bits))}</p>'
-    if lk.get("original"):
-        line = f"原词 {lk['original']['author']}《{lk['original']['work']}》"
-        if lk.get("tune"):
-            line += f"。曲调出自{lk['tune']}。"
+    o = t.get("lyrics_original")
+    if o:
+        line = f"原词 {o['author']}《{o['title']}》。"
+        tune = f"曲调出自{lk['tune']}" if lk.get("tune") else ""
+        if t.get("composer"):
+            line += f"曲 {t['composer']}" + (f"，{tune}" if tune else "") + "。"
+        elif tune:
+            line += tune + "。"
         credit = f'<p class="credit" data-lint="skip">{esc(line)}</p>'
     moods = ""
     if show_moods and t.get("moods"):
         moods = '<ul class="moods" aria-label="情绪">' + "".join(f"<li>{esc(m)}</li>" for m in t["moods"]) + "</ul>"
     lyrics = ""
-    if t.get("lyrics") and lk.get("original"):
-        o = lk["original"]
-        sung, n = marked(t["lyrics"], o["lyrics"])
+    if t.get("lyrics") and o:
+        sung, n = marked(t["lyrics"], o["text"])
         note = f"唱的有 {n} 句换了字，标了底色。" if n else ""
         lyrics = (f'<details class="more"><summary>歌词</summary>'
                   f'<div class="lyr2">'
                   f'<div><h4>唱的</h4><pre class="lyrics" data-lint="skip">{sung}</pre></div>'
-                  f'<div><h4>原词 · {esc(o["author"])}</h4><pre class="lyrics" data-lint="skip">{esc(o["lyrics"])}</pre></div>'
+                  f'<div><h4>原词</h4><pre class="lyrics" data-lint="skip">{esc(phrase_lines(o["text"]))}</pre></div>'
                   f'</div>' + (f'<p class="lyr-note">{note}</p>' if note else "") + '</details>')
     elif t.get("lyrics"):
         lyrics = (f'<details class="more"><summary>歌词</summary>'
@@ -640,6 +650,9 @@ def check(cat, links) -> list[str]:
             for pid, url in lk.get("links", {}).items():
                 if url and not url.startswith("https://"):
                     bad.append(f"{t['title']} 的 {pid} 链接不是 https 开头：{url}")
+    for tid, lk in links["tracks"].items():
+        if "original" in lk or "lyrics_original" in lk:
+            bad.append(f"links.json 里 {tid} 存了原词：原词的正本在曲目清单，从对外清单导进 catalog.json")
     known = {p["id"] for p in links["platforms"]}
     for tid, lk in links["tracks"].items():
         for pid in lk.get("links", {}):
