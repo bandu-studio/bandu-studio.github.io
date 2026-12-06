@@ -80,11 +80,12 @@ ARTIST = {
 }
 
 # 改过名的合集和曲目：旧号 → 新号。别人存的旧分享链接（#旧号）打开后由 player.js 照这张表跳到新号。
-# 只加不删，旧链接一直能用。
+# 旧号一直留着，旧链接一直能用。改回原名时把方向反过来，表里不能有环，也不能一跳接一跳。
 RENAMED = {
-    "inkdrift": "songci-yuechang",  # 2026-12-06 合集 Inkdrift 改名《宋词粤唱》
-    "inkdrift-dingfengbo": "songci-yuechang-dingfengbo",
-    "inkdrift-dingfengbo-jiugong": "songci-yuechang-dingfengbo-jiugong",
+    # 2026-12-06 合集一度改名《宋词粤唱》，当天又改回 Inkdrift
+    "songci-yuechang": "inkdrift",
+    "songci-yuechang-dingfengbo": "inkdrift-dingfengbo",
+    "songci-yuechang-dingfengbo-jiugong": "inkdrift-dingfengbo-jiugong",
 }
 
 LOCAL = Path(os.environ.get("BANDU_MUSIC_LOCAL") or ROOT / "tools" / "local.json")
@@ -678,6 +679,8 @@ def check(cat, links) -> list[str]:
                 bad.append(f"links.json 里 {tid} 存了 {k}：原词、词曲作者、曲调出处的正本在曲目清单，从对外清单导进 catalog.json")
     live = {al["id"] for al in cat["albums"]} | {t["id"] for al in cat["albums"] for t in al["tracks"]}
     for old, new in RENAMED.items():
+        if new in RENAMED:
+            bad.append(f"改名表里 {old} → {new}，{new} 又要跳走：表里不能有环，也不能一跳接一跳，直接写最终的号")
         if new not in live:
             bad.append(f"改名表里 {old} → {new}：页面上没有 {new}")
         if old in live or old in links["albums"] or old in links["tracks"]:
