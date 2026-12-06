@@ -13,6 +13,7 @@
   build    → music/index.html          读 music/data/ 两份 JSON 生成
            → index.html                首页的顶栏导航和页尾，照 _data/site.json 重写
   release  → 列出要传到 GitHub Release 的无损文件，--stage 把它们改好名放进一个目录
+             --check 核 Release 每个附件的 sha256 和物料一致，--fix 照同名换掉对不上的
 
 平台链接、要显示哪几张合集、每首的英文文件名，都在 music/data/links.json。
 补链接只改那一份，再跑 build。
@@ -24,6 +25,7 @@
   python3 tools/build_music.py build
   python3 tools/build_music.py check          # 页面和数据对得上、文件都在、大小没超
   python3 tools/build_music.py release [--stage <目录>]
+  python3 tools/build_music.py release --check   # 物料重出过就跑，对不上的用 --fix 换
 
 本机的设置放在 tools/local.json，不进仓库：音乐号发布目录、转码机怎么连、转码机上的
 ffmpeg 在哪。字段照 tools/local.example.json 写。环境变量 BANDU_MUSIC_LOCAL 可以另指一份。
@@ -770,9 +772,51 @@ def cmd_release(a) -> None:
     print(f"Release {r['tag']}，仓库 {r['repo']}，{len(rows)} 个附件，共 {total / 1e6:.1f} MB")
     for name, size, src in rows:
         print(f"  {name}\t{size / 1e6:.1f} MB\t← {src}")
+    if a.check or a.fix:
+        release_check(r, rows, a.fix)
+        return
     if a.stage:
         files = " ".join(shlex.quote(str(Path(a.stage) / n)) for n, _, _ in rows)
         print(f"\n传的命令：gh release create {r['tag']} --repo {r['repo']} --title '半渡旅人 无损版' --notes '半渡旅人的歌，Apple 无损（ALAC），Mac 上双击导入「音乐」App。' {files}")
+
+
+def sha256_file(p: Path) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def release_check(r: dict, rows, fix: bool) -> None:
+    """Release 每个附件的 sha256 要和物料里现在的无损文件一致。物料重出过就会对不上。
+    --fix 照同名换掉对不上的和缺的，下载链接不变。要 gh 登录着。"""
+    out = subprocess.run(["gh", "release", "view", r["tag"], "--repo", r["repo"], "--json", "assets"],
+                         capture_output=True, text=True, check=True).stdout
+    online = {x["name"]: (x.get("digest") or "").removeprefix("sha256:") for x in json.loads(out)["assets"]}
+    todo = []
+    for name, _size, src in rows:
+        want = sha256_file(src)
+        got = online.get(name)
+        if got == want:
+            print(f"  一致\t{name}")
+        else:
+            print(f"  {'缺' if got is None else '对不上'}\t{name}\tRelease {got or '-'}\t物料 {want}")
+            todo.append((name, src))
+    if not todo:
+        print(f"Release 的 {len(rows)} 个附件都和物料一致")
+        return
+    if not fix:
+        die(f"Release 有 {len(todo)} 个附件和物料不一致，跑 release --fix 照同名换掉")
+    with tempfile.TemporaryDirectory() as tmp:
+        files = []
+        for name, src in todo:
+            dst = Path(tmp) / name
+            shutil.copy2(src, dst)
+            files.append(str(dst))
+        subprocess.run(["gh", "release", "upload", r["tag"], "--repo", r["repo"], "--clobber", *files], check=True)
+    print(f"换了 {len(todo)} 个附件：" + "、".join(n for n, _ in todo))
+    release_check(r, rows, False)
 
 
 def main() -> None:
@@ -790,6 +834,8 @@ def main() -> None:
     s = sub.add_parser("release")
     s.add_argument("--data-root")
     s.add_argument("--stage")
+    s.add_argument("--check", action="store_true", help="Release 每个附件的 sha256 和物料比，对不上就报错")
+    s.add_argument("--fix", action="store_true", help="照同名换掉和物料对不上的附件，再核一遍")
     a = ap.parse_args()
     {"import": cmd_import, "previews": cmd_previews, "build": cmd_build, "share-image": cmd_share_image,
      "check": cmd_check, "release": cmd_release}[a.cmd](a)
