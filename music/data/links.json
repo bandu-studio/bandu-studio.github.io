@@ -1,5 +1,5 @@
 {
-  "说明": "音乐页的平台链接和下载设置。补链接只改这一份，改完跑 python3 tools/build_music.py build 重出页面。链接填上架后的公开页面地址，还没上架的留空字符串。曲调出自古谱的，tune 写出处，曲目清单里没有这一项。原词不存这里，从曲目清单导入。",
+  "说明": "音乐页的平台链接和下载设置。补链接只改这一份，改完跑 python3 tools/build_music.py build 重出页面。链接填上架后的公开页面地址，还没上架的留空字符串。原词、词曲作者、曲调出处都不存这里，从曲目清单导入。",
   "release": {
     "repo": "bandu-studio/bandu-studio.github.io",
     "tag": "music-2026-12"
@@ -148,7 +148,6 @@
     },
     "inkdrift-dingfengbo-jiugong": {
       "file": "dingfengbo-jiugong",
-      "tune": "清代《九宫大成南北词宫谱》卷九",
       "links": {
         "qishui": "",
         "qq": "",

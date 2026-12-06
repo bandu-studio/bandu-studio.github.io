@@ -107,12 +107,18 @@ def die(msg: str) -> None:
 
 # ---------------------------------------------------------------- import
 
-def credits(m4a: Path) -> dict:
-    """从无损文件的标签里取歌词和原作者。曲作者是半渡旅人自己的，不算原作者。"""
+def credits(m4a: Path, listed: dict | None = None) -> dict:
+    """歌词从无损文件的标签里取。词曲作者以曲目清单的 credits 为准，照原样存进 credits。
+    清单还没写 credits 的歌，先从标签里取词曲作者，等清单补上就不再读标签。"""
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format_tags", "-of", "json", str(m4a)],
                        capture_output=True, text=True, check=True)
     tags = {k.lower(): v for k, v in json.loads(r.stdout).get("format", {}).get("tags", {}).items()}
     out = {}
+    if listed:
+        out["credits"] = listed
+        if (tags.get("lyrics") or "").strip():
+            out["lyrics"] = tags["lyrics"].strip()
+        return out
     composer = (tags.get("composer") or "").strip()
     if composer and composer != ARTIST["name"]:
         out["composer"] = composer
@@ -193,8 +199,8 @@ def cmd_import(a) -> None:
                 "bpm": t.get("bpm"),
                 "slot": slot,
                 "lossless_bytes": lossless.stat().st_size,
-                **credits(lossless),
-                **{k: t[k] for k in ("composer", "lyrics_original") if t.get(k)},
+                **credits(lossless, t.get("credits")),
+                **({"lyrics_original": t["lyrics_original"]} if t.get("lyrics_original") else {}),
             })
         out_albums.append({
             "id": aid,
@@ -347,6 +353,9 @@ def status_line(cat, links) -> str:
 
 def about_html(t) -> str:
     rows = []
+    source = who(t)[2]
+    if source:
+        rows.append(("曲调出处", f'<span data-lint="skip">{esc(source)}</span>'))
     if t.get("instruments"):
         rows.append(("配器", '<ul class="inst">' + "".join(f"<li>{esc(x)}</li>" for x in t["instruments"]) + "</ul>"))
     if t.get("key"):
@@ -393,25 +402,27 @@ def marked(sung: str, orig: str):
     return "".join(out), lines
 
 
+def who(t):
+    """页面署名用的词、曲作者和曲调出处。半渡旅人自己写的不算原作者，不出。"""
+    cr = t.get("credits")
+    if cr:
+        pick = lambda k: cr.get(k) if cr.get(k) and cr.get(k) != ARTIST["name"] else None
+        return pick("lyricist"), pick("composer"), cr.get("composer_source")
+    return t.get("lyricist"), t.get("composer"), None
+
+
 def track_html(al, t, i, links, show_moods) -> str:
     lk = links["tracks"][t["id"]]
     slug = lk["file"]
+    lyricist, composer, source = who(t)
     credit = ""
-    if t.get("composer"):
-        bits = []
-        if t.get("lyricist"):
-            bits.append(f"词 {t['lyricist']}")
-        bits.append(f"曲 {t['composer']}")
-        credit = f'<p class="credit" data-lint="skip">原曲 {esc("，".join(bits))}</p>'
     o = t.get("lyrics_original")
     if o:
-        line = f"原词 {o['author']}《{o['title']}》。"
-        tune = f"曲调出自{lk['tune']}" if lk.get("tune") else ""
-        if t.get("composer"):
-            line += f"曲 {t['composer']}" + (f"，{tune}" if tune else "") + "。"
-        elif tune:
-            line += tune + "。"
+        line = f"原词 {o['author']}《{o['title']}》。" + (f"曲 {composer}。" if composer else "")
         credit = f'<p class="credit" data-lint="skip">{esc(line)}</p>'
+    elif composer:
+        bits = ([f"词 {lyricist}"] if lyricist else []) + [f"曲 {composer}"]
+        credit = f'<p class="credit" data-lint="skip">原曲 {esc("，".join(bits))}</p>'
     moods = ""
     if show_moods and t.get("moods"):
         moods = '<ul class="moods" aria-label="情绪">' + "".join(f"<li>{esc(m)}</li>" for m in t["moods"]) + "</ul>"
@@ -651,8 +662,9 @@ def check(cat, links) -> list[str]:
                 if url and not url.startswith("https://"):
                     bad.append(f"{t['title']} 的 {pid} 链接不是 https 开头：{url}")
     for tid, lk in links["tracks"].items():
-        if "original" in lk or "lyrics_original" in lk:
-            bad.append(f"links.json 里 {tid} 存了原词：原词的正本在曲目清单，从对外清单导进 catalog.json")
+        for k in ("original", "lyrics_original", "tune", "credits"):
+            if k in lk:
+                bad.append(f"links.json 里 {tid} 存了 {k}：原词、词曲作者、曲调出处的正本在曲目清单，从对外清单导进 catalog.json")
     known = {p["id"] for p in links["platforms"]}
     for tid, lk in links["tracks"].items():
         for pid in lk.get("links", {}):
