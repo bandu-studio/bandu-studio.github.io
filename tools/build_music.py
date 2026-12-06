@@ -115,11 +115,23 @@ def credits(m4a: Path) -> dict:
     composer = (tags.get("composer") or "").strip()
     if composer and composer != ARTIST["name"]:
         out["composer"] = composer
-        if (tags.get("lyricist") or "").strip():
-            out["lyricist"] = tags["lyricist"].strip()
+    lyricist = (tags.get("lyricist") or "").strip()
+    if lyricist and lyricist != ARTIST["name"]:
+        out["lyricist"] = lyricist
     if (tags.get("lyrics") or "").strip():
         out["lyrics"] = tags["lyrics"].strip()
     return out
+
+
+def key_label(raw):
+    """清单里的调性有时是一句说明。页面只出「D 大调」这类，古谱的「1=C …五声音阶」写成「C 调，五声音阶」，别的不出。"""
+    raw = (raw or "").strip()
+    if re.fullmatch(r"[A-G][#b♯♭]? ?[大小]调", raw):
+        return raw
+    m = re.match(r"1=([A-G][#b♯♭]?)", raw)
+    if m:
+        return f"{m.group(1)} 调" + ("，五声音阶" if "五声音阶" in raw else "")
+    return None
 
 
 def resize(src: Path, dst: Path, px: int) -> None:
@@ -176,7 +188,7 @@ def cmd_import(a) -> None:
                 "duration_s": t.get("duration_s"),
                 "moods": t.get("moods", []),
                 "instruments": t.get("instruments", []),
-                "key": t.get("key"),
+                "key": key_label(t.get("key")),
                 "bpm": t.get("bpm"),
                 "slot": slot,
                 "lossless_bytes": lossless.stat().st_size,
@@ -343,22 +355,66 @@ def about_html(t) -> str:
     return f'<details class="more"><summary>关于这首</summary><dl>{dl}</dl></details>'
 
 
+def marked(sung: str, orig: str):
+    """唱的歌词里和原词不同的字加底色。只标换掉的字，重唱多出来的句子不算不同。返回 HTML 和换了字的句数。"""
+    import difflib
+    chars = [c for c in sung]
+    keep = [i for i, c in enumerate(chars) if not c.isspace()]
+    a = "".join(chars[i] for i in keep)
+    b = "".join(c for c in orig if not c.isspace())
+    on = [False] * len(chars)
+    for op, i1, i2, _j1, _j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op == "replace":
+            for k in range(i1, i2):
+                on[keep[k]] = True
+    out, open_ = [], False
+    for c, m in zip(chars, on):
+        if m and not open_:
+            out.append("<mark>"); open_ = True
+        if not m and open_ and not c.isspace():
+            out.append("</mark>"); open_ = False
+        if c == "\n" and open_:
+            out.append("</mark>"); open_ = False
+        out.append(esc(c))
+    if open_:
+        out.append("</mark>")
+    lines, cur = 0, False
+    for c, m in zip(chars + ["\n"], on + [False]):
+        if c == "\n":
+            lines += cur; cur = False
+        cur = cur or m
+    return "".join(out), lines
+
+
 def track_html(al, t, i, links, show_moods) -> str:
     lk = links["tracks"][t["id"]]
     slug = lk["file"]
     credit = ""
-    if t.get("lyricist") or t.get("composer"):
+    if t.get("composer"):
         bits = []
         if t.get("lyricist"):
             bits.append(f"词 {t['lyricist']}")
-        if t.get("composer"):
-            bits.append(f"曲 {t['composer']}")
+        bits.append(f"曲 {t['composer']}")
         credit = f'<p class="credit" data-lint="skip">原曲 {esc("，".join(bits))}</p>'
+    if lk.get("original"):
+        line = f"原词 {lk['original']['author']}《{lk['original']['work']}》"
+        if lk.get("tune"):
+            line += f"。曲调出自{lk['tune']}。"
+        credit = f'<p class="credit" data-lint="skip">{esc(line)}</p>'
     moods = ""
     if show_moods and t.get("moods"):
         moods = '<ul class="moods" aria-label="情绪">' + "".join(f"<li>{esc(m)}</li>" for m in t["moods"]) + "</ul>"
     lyrics = ""
-    if t.get("lyrics"):
+    if t.get("lyrics") and lk.get("original"):
+        o = lk["original"]
+        sung, n = marked(t["lyrics"], o["lyrics"])
+        note = f"唱的有 {n} 句换了字，标了底色。" if n else ""
+        lyrics = (f'<details class="more"><summary>歌词</summary>'
+                  f'<div class="lyr2">'
+                  f'<div><h4>唱的</h4><pre class="lyrics" data-lint="skip">{sung}</pre></div>'
+                  f'<div><h4>原词 · {esc(o["author"])}</h4><pre class="lyrics" data-lint="skip">{esc(o["lyrics"])}</pre></div>'
+                  f'</div>' + (f'<p class="lyr-note">{note}</p>' if note else "") + '</details>')
+    elif t.get("lyrics"):
         lyrics = (f'<details class="more"><summary>歌词</summary>'
                   f'<pre class="lyrics" data-lint="skip">{esc(t["lyrics"])}</pre></details>')
     return f"""

@@ -1,5 +1,5 @@
 {
-  "说明": "音乐页的平台链接和下载设置。补链接只改这一份，改完跑 python3 tools/build_music.py build 重出页面。链接填上架后的公开页面地址，还没上架的留空字符串。",
+  "说明": "音乐页的平台链接和下载设置。补链接只改这一份，改完跑 python3 tools/build_music.py build 重出页面。链接填上架后的公开页面地址，还没上架的留空字符串。唱古诗词的曲子，original 写原词，页面上和唱的歌词并排；曲调出自古谱的，tune 写出处。",
   "release": {
     "repo": "bandu-studio/bandu-studio.github.io",
     "tag": "music-2026-12"
@@ -40,6 +40,9 @@
       }
     },
     "homeward": {
+      "links": {}
+    },
+    "inkdrift": {
       "links": {}
     },
     "sichuan-pendi": {
@@ -129,6 +132,33 @@
     },
     "homeward-maid-of-golden-hair": {
       "file": "maid-of-golden-hair",
+      "links": {
+        "qishui": "",
+        "qq": "",
+        "bilibili": ""
+      }
+    },
+    "inkdrift-dingfengbo": {
+      "file": "dingfengbo",
+      "original": {
+        "author": "苏轼",
+        "work": "定风波·莫听穿林打叶声",
+        "lyrics": "莫听穿林打叶声\n何妨吟啸且徐行\n竹杖芒鞋轻胜马\n谁怕\n一蓑烟雨任平生\n料峭春风吹酒醒\n微冷\n山头斜照却相迎\n回首向来萧瑟处\n归去\n也无风雨也无晴"
+      },
+      "links": {
+        "qishui": "",
+        "qq": "",
+        "bilibili": ""
+      }
+    },
+    "inkdrift-dingfengbo-jiugong": {
+      "file": "dingfengbo-jiugong",
+      "original": {
+        "author": "苏轼",
+        "work": "定风波·莫听穿林打叶声",
+        "lyrics": "莫听穿林打叶声\n何妨吟啸且徐行\n竹杖芒鞋轻胜马\n谁怕\n一蓑烟雨任平生\n料峭春风吹酒醒\n微冷\n山头斜照却相迎\n回首向来萧瑟处\n归去\n也无风雨也无晴"
+      },
+      "tune": "清代《九宫大成南北词宫谱》卷九",
       "links": {
         "qishui": "",
         "qq": "",

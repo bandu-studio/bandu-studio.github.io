@@ -1,6 +1,6 @@
 {
   "说明": "由 tools/build_music.py import 从曲目清单的对外 JSON 生成，只留页面要的字段。不手改。",
-  "updated": "2026-12-04",
+  "updated": "2026-12-06",
   "albums": [
     {
       "id": "nextstation",
@@ -273,6 +273,67 @@
           "composer": "George R. Poulton",
           "lyricist": "W. W. Fosdick",
           "lyrics": "When the blackbird in the spring\nOn the willow tree\nSat and rocked, I heard him sing\nSinging Aura Lea\n\nAura Lea, Aura Lea\nMaid of golden hair\nSunshine came along with thee\nAnd swallows in the air\n\nWhen the mistletoe was green\nMidst the winter's snows\nSunshine in thy face was seen\nKissing lips of rose\n\nAura Lea, Aura Lea\nTake my golden ring\nLove and light return with thee\nAnd swallows with the spring"
+        }
+      ]
+    },
+    {
+      "id": "inkdrift",
+      "title": "Inkdrift",
+      "artist": "半渡旅人",
+      "intro": "「Inkdrift」是半渡旅人用粤语唱的古诗词，像墨在水里慢慢化开。\n\n《定风波》是苏轼写雨中行路的词：竹杖芒鞋，穿林打叶的雨，一蓑烟雨任平生。这里收了两版。《定风波》的旋律是新写的，琵琶、古筝起头，笛箫和弦乐慢慢推开。《定风波·九宫》照清代《九宫大成南北词宫谱》里的古谱唱，这支曲调近三百年前就记在书里。\n\n词是九百多年前的，古谱也早已属于所有人。适合雨天、行路时听，也适合给古风和山水视频配乐。",
+      "tracks": [
+        {
+          "id": "inkdrift-dingfengbo",
+          "title": "定风波",
+          "intro": "琵琶、古筝起头，男声用粤语唱苏轼「莫听穿林打叶声」，旋律是新写的，笛箫和弦乐慢慢推开，一蓑烟雨任平生。",
+          "duration_s": 173.079,
+          "moods": [
+            "旷达",
+            "从容",
+            "开阔"
+          ],
+          "instruments": [
+            "男声（粤语）",
+            "琵琶",
+            "古筝",
+            "笛子",
+            "箫",
+            "弦乐",
+            "大鼓"
+          ],
+          "key": null,
+          "bpm": 72,
+          "slot": "定风波",
+          "lossless_bytes": 18658910,
+          "lyricist": "苏轼",
+          "lyrics": "莫听吹林打叶声\n何妨任小径徐行\n早将忘怀轻声问\n谁怕\n一柱烟雨任平生\n料峭春风吹酒醒\n微冷\n山头斜照却相迎\n回首向来萧瑟处\n归去\n也无风雨也无晴"
+        },
+        {
+          "id": "inkdrift-dingfengbo-jiugong",
+          "title": "定风波·九宫",
+          "intro": "曲调出自清代《九宫大成》古谱，男声用粤语照着近三百年前的工尺谱唱苏轼的《定风波》，琵琶、古筝和弦乐相伴。",
+          "duration_s": 147.559,
+          "moods": [
+            "古朴",
+            "从容",
+            "苍凉"
+          ],
+          "instruments": [
+            "男声（粤语）",
+            "琵琶",
+            "古筝",
+            "笛子",
+            "箫",
+            "弦乐",
+            "大鼓"
+          ],
+          "key": "C 调，五声音阶",
+          "bpm": 72,
+          "slot": "定风波·九宫",
+          "lossless_bytes": 15027180,
+          "composer": "《九宫大成南北词宫谱》（清乾隆十一年，1746）",
+          "lyricist": "苏轼",
+          "lyrics": "莫听春雨打叶声\n何妨吟啸且徐行\n竹杖芒鞋轻胜马\n谁怕\n一蓑烟雨任平生\n料峭春风吹酒醒\n微冷\n山头斜日却相迎\n回首不耐萧瑟处\n归去 也无风雨\n也无风雨也无晴\n也无风雨也无晴 也无风雨也"
         }
       ]
     },
