@@ -130,6 +130,39 @@ def lyrics_tag(m4a: Path) -> dict:
     return {"lyrics": text} if text else {}
 
 
+# 上网站的文字里不能有这些词：它们是给自己看的考据备注，读者不该看到。
+NOT_PUBLIC_WORDS = ("未核", "待核")
+
+
+def not_public(obj, where: str) -> list[str]:
+    """找出要上网站的数据里不该公开的东西：「未核」「待核」这类备注，和清单里 internal 下的字段。"""
+    bad = []
+
+    def walk(o, path):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if k == "internal":
+                    bad.append(f"{where} {path}.internal：internal 下的字段不上网站")
+                    continue
+                walk(v, f"{path}.{k}")
+        elif isinstance(o, list):
+            for i, v in enumerate(o):
+                walk(v, f"{path}[{i}]")
+        elif isinstance(o, str):
+            for w in NOT_PUBLIC_WORDS:
+                if w in o:
+                    bad.append(f"{where} {path} 有「{w}」：{o[:60]}")
+
+    walk(obj, "")
+    return bad
+
+
+def guard_public(obj, where: str) -> None:
+    bad = not_public(obj, where)
+    if bad:
+        die("这些文字不能上网站，先在曲目清单里改掉再导入：\n" + "\n".join(bad))
+
+
 def listed_credits(t: dict) -> dict:
     """曲目清单的署名，只留页面要出的六项。清单里的备注不上网站。"""
     cr = t.get("credits")
@@ -224,11 +257,13 @@ def cmd_import(a) -> None:
         die(f"头像缺：{avatar}")
     resize(avatar, IMG / "avatar.jpg", AVATAR_PX)
 
-    dump(CATALOG, {
+    out = {
         "说明": "由 tools/build_music.py import 从曲目清单的对外 JSON 生成，只留页面要的字段。不手改。",
         "updated": pub.get("updated") or date.today().isoformat(),
         "albums": out_albums,
-    })
+    }
+    guard_public(out, "catalog.json")
+    dump(CATALOG, out)
     if added:
         dump(LINKS, links)
         print("links.json 新加了这几首，英文文件名先用了 id，要改就改 file：", ", ".join(added))
@@ -635,7 +670,12 @@ def home_page(site) -> str:
 
 def build_all():
     cat, links, site = load(CATALOG), load(LINKS), site_mod.load()
+    guard_public(cat, "catalog.json")
+    guard_public(links, "links.json")
     music = render(cat, links, site)
+    for w in NOT_PUBLIC_WORDS:
+        if w in music:
+            die(f"生成的音乐页里有「{w}」，不写页面：查歌词标签和清单")
     home = home_page(site)
     return cat, links, music, home
 
