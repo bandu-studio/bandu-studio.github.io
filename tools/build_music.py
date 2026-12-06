@@ -107,27 +107,24 @@ def die(msg: str) -> None:
 
 # ---------------------------------------------------------------- import
 
-def credits(m4a: Path, listed: dict | None = None) -> dict:
-    """歌词从无损文件的标签里取。词曲作者以曲目清单的 credits 为准，照原样存进 credits。
-    清单还没写 credits 的歌，先从标签里取词曲作者，等清单补上就不再读标签。"""
+CREDIT_KEYS = ("lyricist", "composer", "arranger", "performer", "lyricist_source", "composer_source")
+
+
+def lyrics_tag(m4a: Path) -> dict:
+    """照唱的歌词从无损文件的标签里取。词曲作者不从标签取，只认曲目清单的 credits。"""
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format_tags", "-of", "json", str(m4a)],
                        capture_output=True, text=True, check=True)
     tags = {k.lower(): v for k, v in json.loads(r.stdout).get("format", {}).get("tags", {}).items()}
-    out = {}
-    if listed:
-        out["credits"] = listed
-        if (tags.get("lyrics") or "").strip():
-            out["lyrics"] = tags["lyrics"].strip()
-        return out
-    composer = (tags.get("composer") or "").strip()
-    if composer and composer != ARTIST["name"]:
-        out["composer"] = composer
-    lyricist = (tags.get("lyricist") or "").strip()
-    if lyricist and lyricist != ARTIST["name"]:
-        out["lyricist"] = lyricist
-    if (tags.get("lyrics") or "").strip():
-        out["lyrics"] = tags["lyrics"].strip()
-    return out
+    text = (tags.get("lyrics") or "").strip()
+    return {"lyrics": text} if text else {}
+
+
+def listed_credits(t: dict) -> dict:
+    """曲目清单的署名，只留页面要出的六项。清单里的备注不上网站。"""
+    cr = t.get("credits")
+    if not cr or not cr.get("composer"):
+        die(f"曲目清单里《{t['title']}》（{t['id']}）没有 credits 或没写曲作者：署名只从 credits 读，先在清单里补上")
+    return {k: cr[k] for k in CREDIT_KEYS if cr.get(k)}
 
 
 def key_label(raw):
@@ -199,7 +196,8 @@ def cmd_import(a) -> None:
                 "bpm": t.get("bpm"),
                 "slot": slot,
                 "lossless_bytes": lossless.stat().st_size,
-                **credits(lossless, t.get("credits")),
+                "credits": listed_credits(t),
+                **lyrics_tag(lossless),
                 **({"lyrics_original": t["lyrics_original"]} if t.get("lyrics_original") else {}),
             })
         out_albums.append({
@@ -352,10 +350,14 @@ def status_line(cat, links) -> str:
 
 
 def about_html(t) -> str:
+    cr = t["credits"]
+    sung = bool(cr.get("lyricist"))
     rows = []
-    source = who(t)[2]
-    if source:
-        rows.append(("曲调出处", f'<span data-lint="skip">{esc(source)}</span>'))
+    for label, k in (("词", "lyricist"), ("词出处", "lyricist_source"), ("曲", "composer"),
+                     ("曲调出处", "composer_source"), ("编曲", "arranger"),
+                     ("演唱" if sung else "演奏", "performer")):
+        if cr.get(k):
+            rows.append((label, f'<span class="cr" data-cr="{k}" data-lint="skip">{esc(cr[k])}</span>'))
     if t.get("instruments"):
         rows.append(("配器", '<ul class="inst">' + "".join(f"<li>{esc(x)}</li>" for x in t["instruments"]) + "</ul>"))
     if t.get("key"):
@@ -402,23 +404,20 @@ def marked(sung: str, orig: str):
     return "".join(out), lines
 
 
-def who(t):
-    """页面署名用的词、曲作者和曲调出处。半渡旅人自己写的不算原作者，不出。"""
-    cr = t.get("credits")
-    if cr:
-        pick = lambda k: cr.get(k) if cr.get(k) and cr.get(k) != ARTIST["name"] else None
-        return pick("lyricist"), pick("composer"), cr.get("composer_source")
-    return t.get("lyricist"), t.get("composer"), None
+def original_authors(cr: dict):
+    """标题下那行只写原作者：半渡旅人自己写的词曲不算。"""
+    pick = lambda k: cr.get(k) if cr.get(k) and cr.get(k) != ARTIST["name"] else None
+    return pick("lyricist"), pick("composer")
 
 
 def track_html(al, t, i, links, show_moods) -> str:
     lk = links["tracks"][t["id"]]
     slug = lk["file"]
-    lyricist, composer, source = who(t)
+    lyricist, composer = original_authors(t["credits"])
     credit = ""
     o = t.get("lyrics_original")
-    if o:
-        line = f"原词 {o['author']}《{o['title']}》。" + (f"曲 {composer}。" if composer else "")
+    if o and lyricist:
+        line = f"原词 {lyricist}《{o['title']}》。" + (f"曲 {composer}。" if composer else "")
         credit = f'<p class="credit" data-lint="skip">{esc(line)}</p>'
     elif composer:
         bits = ([f"词 {lyricist}"] if lyricist else []) + [f"曲 {composer}"]
@@ -656,6 +655,8 @@ def check(cat, links) -> list[str]:
             for p in (IMG / f"{lk['file']}.jpg", preview_path(al["id"], lk["file"])):
                 if not p.exists():
                     bad.append(f"缺 {p.relative_to(ROOT)}")
+            if not (t.get("credits") or {}).get("composer"):
+                bad.append(f"{t['title']} 没有署名：catalog.json 缺 credits，从曲目清单重新导入")
             if t["lossless_bytes"] > FILE_MAX:
                 bad.append(f"{t['title']} 无损版超过 100 MB，Release 附件传不上")
             for pid, url in lk.get("links", {}).items():

@@ -33,7 +33,12 @@
           "key": "D 大调",
           "bpm": 120,
           "slot": "鹭岛晴天",
-          "lossless_bytes": 11595805
+          "lossless_bytes": 11595721,
+          "credits": {
+            "composer": "半渡旅人",
+            "arranger": "半渡旅人",
+            "performer": "半渡旅人"
+          }
         },
         {
           "id": "jinan-spring-pizz",
@@ -58,7 +63,12 @@
           "key": "F 大调",
           "bpm": 120,
           "slot": "泉边小跑",
-          "lossless_bytes": 13157393
+          "lossless_bytes": 13157309,
+          "credits": {
+            "composer": "半渡旅人",
+            "arranger": "半渡旅人",
+            "performer": "半渡旅人"
+          }
         },
         {
           "id": "kunming-spring-pizz",
@@ -84,7 +94,12 @@
           "key": "F 大调",
           "bpm": 120,
           "slot": "春城花市",
-          "lossless_bytes": 14234770
+          "lossless_bytes": 14234686,
+          "credits": {
+            "composer": "半渡旅人",
+            "arranger": "半渡旅人",
+            "performer": "半渡旅人"
+          }
         }
       ]
     },
@@ -113,7 +128,12 @@
           "key": "G 大调",
           "bpm": 96,
           "slot": "一步一步推上去",
-          "lossless_bytes": 14030424
+          "lossless_bytes": 14030340,
+          "credits": {
+            "composer": "半渡旅人",
+            "arranger": "半渡旅人",
+            "performer": "半渡旅人"
+          }
         },
         {
           "id": "metro-tutorial-c-postrock",
@@ -134,7 +154,12 @@
           "key": "E 大调",
           "bpm": 100,
           "slot": "在路上",
-          "lossless_bytes": 16649561
+          "lossless_bytes": 16649477,
+          "credits": {
+            "composer": "半渡旅人",
+            "arranger": "半渡旅人",
+            "performer": "半渡旅人"
+          }
         }
       ]
     },
@@ -165,9 +190,15 @@
           "key": "D 大调",
           "bpm": 66,
           "slot": "送别",
-          "lossless_bytes": 19671391,
-          "composer": "John P. Ordway",
-          "lyricist": "李叔同",
+          "lossless_bytes": 19671389,
+          "credits": {
+            "lyricist": "李叔同",
+            "composer": "J. P. Ordway",
+            "arranger": "半渡旅人",
+            "performer": "半渡旅人",
+            "lyricist_source": "李叔同（1880–1942）",
+            "composer_source": "J. P. Ordway（1824–1880），原曲《Dreaming of Home and Mother》，1851 年"
+          },
           "lyrics": "长亭外 古道边\n芳草碧连天\n晚风拂柳笛声残\n夕阳山外山\n天之涯 地之角\n知交半零落\n一壶浊酒尽余欢\n今宵别梦寒"
         },
         {
@@ -192,8 +223,14 @@
           "bpm": 80,
           "slot": "故郷",
           "lossless_bytes": 17777374,
-          "composer": "岡野貞一",
-          "lyricist": "高野辰之",
+          "credits": {
+            "lyricist": "高野辰之",
+            "composer": "岡野貞一",
+            "arranger": "半渡旅人",
+            "performer": "半渡旅人",
+            "lyricist_source": "高野辰之（1876–1947）",
+            "composer_source": "岡野貞一（1878–1941），1914 年"
+          },
           "lyrics": "うさぎおいし かのやま\nこぶなつりし かのかわ\nゆめはいまも めぐりて\nわすれがたき ふるさと\n\nいかにいます ちちはは\nつつがなしや ともがき\nあめにかぜに つけても\nおもいいずる ふるさと\n\nこころざしを はたして\nいつのひにか かえらん\nやまはあおき ふるさと\nみずはきよき ふるさと"
         },
         {
@@ -218,8 +255,14 @@
           "bpm": 72,
           "slot": "Aura Lea",
           "lossless_bytes": 23452404,
-          "composer": "George R. Poulton",
-          "lyricist": "W. W. Fosdick",
+          "credits": {
+            "lyricist": "W. W. Fosdick",
+            "composer": "George R. Poulton",
+            "arranger": "半渡旅人",
+            "performer": "半渡旅人",
+            "lyricist_source": "W. W. Fosdick（1828–1862）",
+            "composer_source": "George R. Poulton（1828–1867），1861 年"
+          },
           "lyrics": "When the blackbird in the spring\nOn the willow tree\nSat and rocked, I heard him sing\nSinging Aura Lea\n\nAura Lea, Aura Lea\nMaid of golden hair\nSunshine came along with thee\nAnd swallows in the air\n\nWhen the mistletoe was green\nMidst the winter's snows\nSunshine in thy face was seen\nKissing lips of rose\n\nAura Lea, Aura Lea\nTake my golden ring\nLove and light return with thee\nAnd swallows with the spring"
         },
         {
@@ -244,8 +287,14 @@
           "bpm": 72,
           "slot": "Aura Lee",
           "lossless_bytes": 22174074,
-          "composer": "George R. Poulton",
-          "lyricist": "W. W. Fosdick",
+          "credits": {
+            "lyricist": "W. W. Fosdick",
+            "composer": "George R. Poulton",
+            "arranger": "半渡旅人",
+            "performer": "半渡旅人",
+            "lyricist_source": "W. W. Fosdick（1828–1862）",
+            "composer_source": "George R. Poulton（1828–1867），1861 年"
+          },
           "lyrics": "When the blackbird in the spring\nOn the willow tree\nSat and rocked, I heard him sing\nSinging Aura Lea\n\nAura Lea, Aura Lea\nMaid of golden hair\nSunshine came along with thee\nAnd swallows in the air\n\nWhen the mistletoe was green\nMidst the winter's snows\nSunshine in thy face was seen\nKissing lips of rose\n\nAura Lea, Aura Lea\nTake my golden ring\nLove and light return with thee\nAnd swallows with the spring"
         },
         {
@@ -270,8 +319,14 @@
           "bpm": 72,
           "slot": "Maid of Golden Hair",
           "lossless_bytes": 21270028,
-          "composer": "George R. Poulton",
-          "lyricist": "W. W. Fosdick",
+          "credits": {
+            "lyricist": "W. W. Fosdick",
+            "composer": "George R. Poulton",
+            "arranger": "半渡旅人",
+            "performer": "半渡旅人",
+            "lyricist_source": "W. W. Fosdick（1828–1862）",
+            "composer_source": "George R. Poulton（1828–1867），1861 年"
+          },
           "lyrics": "When the blackbird in the spring\nOn the willow tree\nSat and rocked, I heard him sing\nSinging Aura Lea\n\nAura Lea, Aura Lea\nMaid of golden hair\nSunshine came along with thee\nAnd swallows in the air\n\nWhen the mistletoe was green\nMidst the winter's snows\nSunshine in thy face was seen\nKissing lips of rose\n\nAura Lea, Aura Lea\nTake my golden ring\nLove and light return with thee\nAnd swallows with the spring"
         }
       ]
@@ -347,8 +402,7 @@
             "composer": "佚名",
             "arranger": "半渡旅人",
             "performer": "半渡旅人",
-            "composer_source": "清代《九宫大成南北词宫谱》卷九「中吕宫引」《定风波》又一体，第十一叶后半至第十二叶前半，清乾隆十一年（1746）序刊。影印用北京大学图书馆藏本，archive.org 第八册 02110992.cn，PDF 第 50、51 页",
-            "composer_note": "古谱曲调没有作曲人名，曲作者写佚名。书名写进简介和出处，不当作者名。Nemo 2026-12-06 定"
+            "composer_source": "清代《九宫大成南北词宫谱》卷九「中吕宫引」《定风波》又一体，第十一叶后半至第十二叶前半，清乾隆十一年（1746）序刊。影印用北京大学图书馆藏本，archive.org 第八册 02110992.cn，PDF 第 50、51 页"
           },
           "lyrics": "莫听春雨打叶声\n何妨吟啸且徐行\n竹杖芒鞋轻胜马\n谁怕\n一蓑烟雨任平生\n料峭春风吹酒醒\n微冷\n山头斜日却相迎\n回首不耐萧瑟处\n归去 也无风雨\n也无风雨也无晴\n也无风雨也无晴 也无风雨也",
           "lyrics_original": {
@@ -385,7 +439,12 @@
           "key": "D 小调",
           "bpm": 80,
           "slot": "云开那天",
-          "lossless_bytes": 13564071
+          "lossless_bytes": 13563987,
+          "credits": {
+            "composer": "半渡旅人",
+            "arranger": "半渡旅人",
+            "performer": "半渡旅人"
+          }
         }
       ]
     }
