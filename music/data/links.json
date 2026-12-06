@@ -153,6 +153,22 @@
         "qq": "",
         "bilibili": ""
       }
+    },
+    "inkdrift-tianjingsha-qiusi": {
+      "file": "tianjingsha-qiusi",
+      "links": {
+        "qishui": "",
+        "qq": "",
+        "bilibili": ""
+      }
+    },
+    "inkdrift-tianjingsha-jiugong": {
+      "file": "tianjingsha-jiugong",
+      "links": {
+        "qishui": "",
+        "qq": "",
+        "bilibili": ""
+      }
     }
   }
 }
