@@ -19,8 +19,7 @@
     },
     {
       "id": "netease",
-      "name": "网易云音乐",
-      "planned": true
+      "name": "网易云音乐"
     },
     {
       "id": "apple",
@@ -31,22 +30,45 @@
   "albums": {
     "nextstation": {
       "links": {
-        "qishui": "https://music.douyin.com/qishui/share/album?album_id=7714752236937840676"
+        "qishui": "https://music.douyin.com/qishui/share/album?album_id=7714752236937840676",
+        "qq": "https://y.qq.com/n/ryqq_v2/albumDetail/001GzC3E07lqnB",
+        "netease": "https://music.163.com/album?id=415113079"
       }
     },
     "longroad": {
       "links": {
-        "qishui": "https://music.douyin.com/qishui/share/album?album_id=7715088508227176489"
+        "qishui": "https://music.douyin.com/qishui/share/album?album_id=7715088508227176489",
+        "qq": "https://y.qq.com/n/ryqq_v2/albumDetail/000th5WV1TVZ8B",
+        "netease": "https://music.163.com/album?id=415113075"
       }
     },
     "homeward": {
-      "links": {}
+      "links": {
+        "qishui": "https://music.douyin.com/qishui/share/album?album_id=7715949235732465718",
+        "qq": "https://y.qq.com/n/ryqq_v2/albumDetail/001RXiyG4JhuzH",
+        "netease": "https://music.163.com/album?id=414095520"
+      }
     },
     "inkdrift": {
-      "links": {}
+      "links": {
+        "qishui": "https://music.douyin.com/qishui/share/album?album_id=7715986986265069604",
+        "qq": "https://y.qq.com/n/ryqq_v2/albumDetail/002TaZ3M0KwBkm",
+        "netease": "https://music.163.com/album?id=415173168"
+      }
     },
     "sichuan-pendi": {
-      "links": {}
+      "links": {
+        "qishui": "https://music.douyin.com/qishui/share/album?album_id=7718804781758629907",
+        "qq": "https://y.qq.com/n/ryqq_v2/albumDetail/004YurER0WRA3I",
+        "netease": "https://music.163.com/album?id=415424916"
+      }
+    },
+    "zhijian-weitian": {
+      "links": {
+        "qishui": "https://music.douyin.com/qishui/share/album?album_id=7719130753461012516",
+        "qq": "https://y.qq.com/n/ryqq_v2/albumDetail/000yKTPp13ABG7",
+        "netease": "https://music.163.com/album?id=415414124"
+      }
     }
   },
   "tracks": {
@@ -54,40 +76,45 @@
       "file": "ludao-qingtian",
       "links": {
         "qishui": "https://music.douyin.com/qishui/share/track?track_id=7714752236937857060",
-        "qq": "",
-        "bilibili": ""
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/004TZQAU3ldMmN",
+        "bilibili": "",
+        "netease": "https://music.163.com/song?id=3472403825"
       }
     },
     "jinan-spring-pizz": {
       "file": "quanbian-xiaopao",
       "links": {
         "qishui": "https://music.douyin.com/qishui/share/track?track_id=7715086738813601846",
-        "qq": "",
-        "bilibili": ""
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/001GF9l606mIwo",
+        "bilibili": "",
+        "netease": "https://music.163.com/song?id=3472402436"
       }
     },
     "kunming-spring-pizz": {
       "file": "chuncheng-huashi",
       "links": {
         "qishui": "https://music.douyin.com/qishui/share/track?track_id=7715086738813700150",
-        "qq": "",
-        "bilibili": ""
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/001bXFen2pWhgp",
+        "bilibili": "",
+        "netease": "https://music.163.com/song?id=3472403939"
       }
     },
     "metro-tutorial-b-modern-cinematic": {
       "file": "yibu-yibu-tui-shangqu",
       "links": {
         "qishui": "https://music.douyin.com/qishui/share/track?track_id=7715088508227274793",
-        "qq": "",
-        "bilibili": ""
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/000SJ0DG4UZKGD",
+        "bilibili": "",
+        "netease": "https://music.163.com/song?id=3472396523"
       }
     },
     "metro-tutorial-c-postrock": {
       "file": "zai-lushang",
       "links": {
         "qishui": "https://music.douyin.com/qishui/share/track?track_id=7715088508227192873",
-        "qq": "",
-        "bilibili": ""
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/000uOGjP35PuKY",
+        "bilibili": "",
+        "netease": "https://music.163.com/song?id=3472399200"
       }
     },
     "homeward-songbie": {
@@ -95,79 +122,134 @@
       "links": {
         "qishui": "",
         "qq": "",
-        "bilibili": ""
+        "bilibili": "",
+        "netease": "https://music.163.com/song?id=3470105442"
       }
     },
     "homeward-furusato": {
       "file": "furusato",
       "links": {
-        "qishui": "",
-        "qq": "",
-        "bilibili": ""
-      }
-    },
-    "chengdu-cloud-open": {
-      "file": "yunkai-natian",
-      "links": {
-        "qishui": "",
-        "qq": "",
-        "bilibili": ""
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7715949235732564022",
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/002JfCem4CnmHl",
+        "bilibili": "",
+        "netease": "https://music.163.com/song?id=3470105960"
       }
     },
     "homeward-aura-lea": {
       "file": "aura-lea",
       "links": {
-        "qishui": "",
-        "qq": "",
-        "bilibili": ""
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7715949235732645942",
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/002TuMOv1cDam0",
+        "bilibili": "",
+        "netease": "https://music.163.com/song?id=3470106042"
       }
     },
     "homeward-aura-lee": {
       "file": "aura-lee",
       "links": {
-        "qishui": "",
-        "qq": "",
-        "bilibili": ""
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7715949235732727862",
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/003x6Rdm2rIwrt",
+        "bilibili": "",
+        "netease": "https://music.163.com/song?id=3470106848"
       }
     },
     "homeward-maid-of-golden-hair": {
       "file": "maid-of-golden-hair",
       "links": {
-        "qishui": "",
-        "qq": "",
-        "bilibili": ""
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7715949235732809782",
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/003LKpSg4IAx28",
+        "bilibili": "",
+        "netease": "https://music.163.com/song?id=3470106253"
       }
     },
     "inkdrift-dingfengbo": {
       "file": "dingfengbo",
       "links": {
-        "qishui": "",
-        "qq": "",
-        "bilibili": ""
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7715986986265085988",
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/000FlMLN2bo3zd",
+        "bilibili": "",
+        "netease": "https://music.163.com/song?id=3472404222"
       }
     },
     "inkdrift-dingfengbo-jiugong": {
       "file": "dingfengbo-jiugong",
       "links": {
-        "qishui": "",
-        "qq": "",
-        "bilibili": ""
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7715986986265167908",
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/002Nrkbt1uabsc",
+        "bilibili": "",
+        "netease": "https://music.163.com/song?id=3472404551"
       }
     },
     "inkdrift-tianjingsha-qiusi": {
       "file": "tianjingsha-qiusi",
       "links": {
-        "qishui": "",
-        "qq": "",
-        "bilibili": ""
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7716409372457502761",
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/001tMqua3HwsXv",
+        "bilibili": "",
+        "netease": "https://music.163.com/song?id=3472405134"
       }
     },
     "inkdrift-tianjingsha-jiugong": {
       "file": "tianjingsha-jiugong",
       "links": {
-        "qishui": "",
-        "qq": "",
-        "bilibili": ""
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7716409372457584681",
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/003uT6uJ4CO0IO",
+        "bilibili": "",
+        "netease": "https://music.163.com/song?id=3472405805"
+      }
+    },
+    "inkdrift-xinghuatianying": {
+      "file": "xinghuatianying",
+      "links": {
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7719259227513473043",
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/000zn9Zc0XDVp0",
+        "bilibili": "",
+        "netease": "https://music.163.com/song?id=3472922041"
+      }
+    },
+    "inkdrift-xinghuatianying-qingpai": {
+      "file": "xinghuatianying-qingpai",
+      "links": {
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7719259227513554963",
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/0030A9ch30bneY",
+        "bilibili": "",
+        "netease": "https://music.163.com/song?id=3472922095"
+      }
+    },
+    "chengdu-cloud-open-chengdu": {
+      "file": "yunkai-natian-chengdu",
+      "links": {
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7718804781758646291",
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/001twBtz4JCOFI",
+        "bilibili": "",
+        "netease": "https://music.163.com/song?id=3473045814"
+      }
+    },
+    "zhijian-weitian-liang-zhi-zhi-fei-ji": {
+      "file": "liangzhi-zhifeiji",
+      "links": {
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7718787154457905215",
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/002mWFIW2fr0JN",
+        "bilibili": "",
+        "netease": "https://music.163.com/song?id=3473036892"
+      }
+    },
+    "zhijian-weitian-yue-guang-xia-de-wo-men": {
+      "file": "yueguang-xiade-women",
+      "links": {
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7719130753461110820",
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/0039Y7N72MkEEB",
+        "bilibili": "",
+        "netease": "https://music.163.com/song?id=3473126631"
+      }
+    },
+    "zhijian-weitian-yi-zhi-xiao-zhi-chuan": {
+      "file": "yizhi-xiaozhichuan",
+      "links": {
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7719130753461028900",
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/001F3wKY3kXGJC",
+        "bilibili": "",
+        "netease": "https://music.163.com/song?id=3473122849"
       }
     }
   }
