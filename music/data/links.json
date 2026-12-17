@@ -69,6 +69,13 @@
         "qq": "https://y.qq.com/n/ryqq_v2/albumDetail/000yKTPp13ABG7",
         "netease": "https://music.163.com/album?id=415414124"
       }
+    },
+    "crossroads": {
+      "links": {
+        "qishui": "",
+        "qq": "",
+        "netease": ""
+      }
     }
   },
   "tracks": {
@@ -259,6 +266,24 @@
         "qq": "https://y.qq.com/n/ryqq_v2/songDetail/001F3wKY3kXGJC",
         "bilibili": "",
         "netease": "https://music.163.com/song?id=3473122849"
+      }
+    },
+    "crossroads-huangyuan": {
+      "file": "crossroads-huangyuan",
+      "links": {
+        "qishui": "",
+        "qq": "",
+        "bilibili": "",
+        "netease": ""
+      }
+    },
+    "crossroads-mitu": {
+      "file": "crossroads-mitu",
+      "links": {
+        "qishui": "",
+        "qq": "",
+        "bilibili": "",
+        "netease": ""
       }
     }
   }
