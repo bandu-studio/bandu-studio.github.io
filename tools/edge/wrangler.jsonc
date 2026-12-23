@@ -1,0 +1,16 @@
+// 部署设置。这里不放账号编号和密钥：部署时由 wrangler login 提供。
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bandu-edge",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "send_metrics": false,
+  // 不开运行日志：不记录访客 IP
+  "observability": { "enabled": false },
+  "routes": [
+    { "pattern": "bandu.studio/*", "zone_name": "bandu.studio" },
+    { "pattern": "www.bandu.studio/*", "zone_name": "bandu.studio" }
+  ]
+}

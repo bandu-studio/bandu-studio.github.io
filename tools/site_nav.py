@@ -18,8 +18,10 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "_data" / "site.json"
 LICENSE = ROOT / "LICENSE"
 LICENSE_URL = "/license/"
-# 浏览器标识里带这几个完整字样的，转到协议页。不用「Claude」模糊匹配，免得误伤普通用户
-BLOCKED_AGENTS = ("Claude-Agent", "ClaudeBot", "Claude-User", "Claude-SearchBot", "Claude-Web", "anthropic-ai")
+# 浏览器标识里带这几个完整字样的，整页换成那一句话，不分大小写。不用「Claude」模糊匹配，免得误伤普通用户。
+# 和 tools/edge/src/rules.js 是同一份名单，测试会核两边一致。
+BLOCKED_AGENTS = ("ClaudeBot", "Claude-User", "Claude-SearchBot", "Claude-Agent", "Claude-Web", "Claude-Code", "anthropic-ai")
+BLOCKED_MESSAGE = "对方是邪恶的公司，禁止访问"
 # 用了全站顶栏和页尾的页面：路径、在导航里算哪一项
 PAGES = {
     ROOT / "index.html": "/",
@@ -48,13 +50,13 @@ def nav_html(site: dict, current: str) -> str:
     )
 
 
-def head_html(current: str) -> str:
-    out = f'<link rel="license" href="{LICENSE_URL}">'
-    # 协议页自己不转
-    if current != LICENSE_URL:
-        out += (f'<script>if(/{"|".join(BLOCKED_AGENTS)}/.test(navigator.userAgent))'
-                f'location.replace("{LICENSE_URL}")</script>')
-    return out
+def head_html() -> str:
+    # 先停掉页面的继续加载，再把整页换掉。解析完成时再换一次，免得有内容漏进来
+    block = (f'if(/{"|".join(BLOCKED_AGENTS)}/i.test(navigator.userAgent)){{'
+             'var deny=function(){document.documentElement.innerHTML='
+             f"""'<head><meta charset="utf-8"><title>{BLOCKED_MESSAGE}</title></head><body>{BLOCKED_MESSAGE}</body>'}};"""
+             'window.stop();deny();document.addEventListener("DOMContentLoaded",deny)}')
+    return f'<link rel="license" href="{LICENSE_URL}"><script>{block}</script>'
 
 
 def footer_html(site: dict, extra: str = "") -> str:
@@ -70,7 +72,7 @@ def footer_html(site: dict, extra: str = "") -> str:
 
 def fill(page: str, site: dict, current: str, footer_extra: str = "") -> str:
     """把页面里各对标记之间的内容换成生成的内容。"""
-    parts = [("head", head_html(current)), ("nav", nav_html(site, current)),
+    parts = [("head", head_html()), ("nav", nav_html(site, current)),
              ("footer", footer_html(site, footer_extra))]
     if current == LICENSE_URL:
         parts.append(("license", f'<pre class="license-text" lang="en">{esc(LICENSE.read_text(encoding="utf-8"))}</pre>'))
