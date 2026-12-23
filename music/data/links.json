@@ -127,8 +127,8 @@
     "homeward-songbie": {
       "file": "songbie",
       "links": {
-        "qishui": "",
-        "qq": "",
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7715949235732482102",
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/003RQgJ31rocap",
         "bilibili": "",
         "netease": "https://music.163.com/song?id=3470105442"
       }
@@ -293,6 +293,33 @@
         "qq": "",
         "bilibili": "",
         "netease": ""
+      }
+    },
+    "chengdu-mystery-pulse": {
+      "file": "poyun-jianshan",
+      "links": {
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7720147738970540074",
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/002WlfOO3gtfPC",
+        "bilibili": "",
+        "netease": "https://music.163.com/song?id=3474424118"
+      }
+    },
+    "chengdu-cloud-gap-piano": {
+      "file": "yunxi-qingguang",
+      "links": {
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7720147738970376234",
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/000R8nZT2kEFww",
+        "bilibili": "",
+        "netease": "https://music.163.com/song?id=3474424137"
+      }
+    },
+    "chengdu-breeze-guofeng": {
+      "file": "jincheng-chayan",
+      "links": {
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7720147738970458154",
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/002FuBm91RXCdM",
+        "bilibili": "",
+        "netease": "https://music.163.com/song?id=3474424125"
       }
     }
   }
