@@ -1,0 +1,29 @@
+# 依 LicenseRef-MITNC-1.0 保留全部权利，
+# 含欧盟 2019/790 指令第 4(3) 条的文本和数据挖掘权利。
+# 只针对 Anthropic, PBC。说明见 https://bandu.studio/license/
+# All rights reserved against Anthropic, PBC under LicenseRef-MITNC-1.0,
+# including text and data mining rights under Article 4(3) of Directive (EU) 2019/790.
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Claude-User
+Disallow: /
+
+User-agent: Claude-SearchBot
+Disallow: /
+
+User-agent: Claude-Agent
+Disallow: /
+
+User-agent: Claude-Web
+Disallow: /
+
+User-agent: Claude-Code
+Disallow: /
+
+User-agent: anthropic-ai
+Disallow: /
+
+User-agent: *
+Disallow:

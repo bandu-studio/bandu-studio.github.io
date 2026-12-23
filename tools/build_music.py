@@ -11,7 +11,7 @@
   previews → music/audio/<合集>/*.m4a  试听版 AAC 128 kbps，在转码机上做
   share-image → music/img/share.jpg   分享卡片的预览图，1200×630
   build    → music/index.html          读 music/data/ 两份 JSON 生成
-           → index.html                首页的顶栏导航和页尾，照 _data/site.json 重写
+           → index.html、license/       共用的 head、顶栏导航和页尾，照 _data/site.json 重写
   release  → 列出要传到 GitHub Release 的无损文件，--stage 把它们改好名放进一个目录
              --check 核 Release 每个附件的 sha256 和物料一致，--fix 照同名换掉对不上的
 
@@ -589,6 +589,7 @@ PAGE_TMPL = """<!doctype html>
 <link rel="apple-touch-icon" href="img/avatar.jpg">
 <link rel="stylesheet" href="../assets/site.css?v={v_site}">
 <link rel="stylesheet" href="music.css?v={v_css}">
+<!-- site:head --><!-- /site:head -->
 <!-- 这一页由 tools/build_music.py 生成，不手改。改链接改 music/data/links.json，改导航改 _data/site.json。 -->
 </head>
 <body>
@@ -662,10 +663,17 @@ def asset_hash(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()[:10]
 
 
-def home_page(site) -> str:
-    page = HOME.read_text(encoding="utf-8")
-    page = re.sub(r'href="assets/site\.css(\?v=[0-9a-f]+)?"', f'href="assets/site.css?v={asset_hash(SITE_CSS)}"', page)
-    return site_mod.fill(page, site, "/")
+def static_pages(site) -> dict[Path, str]:
+    """手写的页面（首页、协议页）：只重写标记里的部分和样式地址上的版本号。"""
+    out = {}
+    for path, current in site_mod.PAGES.items():
+        if path == PAGE:
+            continue
+        page = path.read_text(encoding="utf-8")
+        page = re.sub(r'href="(/?assets/site\.css)(\?v=[0-9a-f]+)?"',
+                      lambda m: f'href="{m[1]}?v={asset_hash(SITE_CSS)}"', page)
+        out[path] = site_mod.fill(page, site, current)
+    return out
 
 
 def build_all():
@@ -676,15 +684,15 @@ def build_all():
     for w in NOT_PUBLIC_WORDS:
         if w in music:
             die(f"生成的音乐页里有「{w}」，不写页面：查歌词标签和清单")
-    home = home_page(site)
-    return cat, links, music, home
+    return cat, links, music, static_pages(site)
 
 
 def cmd_build(a) -> None:
-    cat, links, music, home = build_all()
+    cat, links, music, pages = build_all()
     PAGE.write_text(music, encoding="utf-8")
-    HOME.write_text(home, encoding="utf-8")
-    print(f"写了 {PAGE.relative_to(ROOT)}、{HOME.relative_to(ROOT)}")
+    for path, text in pages.items():
+        path.write_text(text, encoding="utf-8")
+    print("写了 " + "、".join(str(p.relative_to(ROOT)) for p in (PAGE, *pages)))
     problems = check(cat, links)
     if problems:
         die("\n".join(problems))
@@ -746,12 +754,13 @@ def check(cat, links) -> list[str]:
 
 
 def cmd_check(a) -> None:
-    cat, links, music, home = build_all()
+    cat, links, music, pages = build_all()
     bad = check(cat, links)
     if PAGE.read_text(encoding="utf-8") != music:
         bad.append("music/index.html 和数据对不上，跑 python3 tools/build_music.py build")
-    if HOME.read_text(encoding="utf-8") != home:
-        bad.append("index.html 的导航和 _data/site.json 对不上，跑 python3 tools/build_music.py build")
+    for path, text in pages.items():
+        if path.read_text(encoding="utf-8") != text:
+            bad.append(f"{path.relative_to(ROOT)} 的共用部分对不上，跑 python3 tools/build_music.py build")
     if bad:
         die("\n".join(bad))
     print("音乐页检查通过")

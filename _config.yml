@@ -3,3 +3,4 @@ exclude:
   - tools
   - docs
   - .readable-writing.json
+  - README.md
