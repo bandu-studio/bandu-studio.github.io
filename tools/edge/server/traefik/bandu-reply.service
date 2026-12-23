@@ -1,0 +1,15 @@
+# 由 scripts/build-server.mjs 生成。名单日期 2026-12-23，共 101 个网段。
+[Unit]
+Description=bandu block reply for traefik
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I /usr/local/lib/bandu-block/reply.py 18403
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target

@@ -71,7 +71,8 @@ npm test
 ```
 
 服务器规则那组还要 `nft`、`nginx`、`caddy`。缺了会显示「没测」。
-`Ubuntu` 上可以跑 `sh scripts/get-test-tools.sh` 取前两个。它只解包，不安装。
+`traefik` 那组要 `traefik v2.10.7` 和 `openssl`，缺了同样显示「没测」。
+`Ubuntu` 上可以跑 `sh scripts/get-test-tools.sh` 取 `nft`、`nginx`、`traefik`。它只解包，不安装。
 
 ## 部署
 
