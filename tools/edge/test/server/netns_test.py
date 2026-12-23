@@ -25,7 +25,9 @@ CADDY = os.environ.get("CADDY_BIN", "caddy")
 
 LISTED = ["160.79.104.10", "153.61.99.1", "216.73.216.5", "2607:6bc0::10"]
 UNLISTED = ["198.51.100.10", "209.249.57.5", "2001:db8::10"]
-AGENTS = ["ClaudeBot", "Claude-User", "Claude-SearchBot", "Claude-Agent", "Claude-Web", "Claude-Code", "anthropic-ai"]
+AGENTS = ["ClaudeBot", "Claude-SearchBot", "Claude-Agent", "Claude-Web", "anthropic-ai"]
+# 用户在自己电脑上用 Claude Code 读网页时带的标识。只按地址决定拦不拦
+LOCAL_CLIENT = "Claude-User (claude-code/2.1.355; +https://support.anthropic.com/)"
 SERVER_IP = {4: "10.200.0.1", 6: "fd00:200::1"}
 PUBLISH_IP = {4: "10.200.0.3", 6: "fd00:200::3"}  # 80 和 443 映射给容器时用的地址
 PAYLOAD = 256 * 1024
@@ -341,6 +343,10 @@ def web_checks(peer, ports):
                 check(f"{name} {src} 标识 {agent}", status(src, ua=f"x {agent.lower()}/1"), (403, MESSAGE))
             if ok_body:
                 check(f"{name} {src} 普通访客", status(src), (200, ok_body))
+        for src in UNLISTED:
+            check(f"{name} 名单外 {src} 带本机标识放行", status(src, ua=LOCAL_CLIENT), status(src))
+        for src in LISTED:
+            check(f"{name} 名单内 {src} 带本机标识仍拦", status(src, ua=LOCAL_CLIENT), (403, MESSAGE))
         check(f"{name} 只写 Claude 不拦", status(UNLISTED[0], ua="Claude"), (200, ok_body) if ok_body else status(UNLISTED[0]))
         # 默认只信直连地址
         check(f"{name} 伪造的 X-Forwarded-For 不算数", status(UNLISTED[0], xff=LISTED[0]), status(UNLISTED[0]))
@@ -401,6 +407,11 @@ def main():
                 check(f"名单外 {src} 连 {port}", helper("probe", src, SERVER_IP[v], port, ns=peer), "ok")
             r = ask(peer, src, 80)
             check(f"名单外 {src} 连 80", r if isinstance(r, str) else r[:2], (200, "origin-index"))
+            r = ask(peer, src, 80, ua=LOCAL_CLIENT)
+            check(f"装防火墙后名单外 {src} 带本机标识", r if isinstance(r, str) else r[:2], (200, "origin-index"))
+        for src in LISTED:
+            r = ask(peer, src, 80, ua=LOCAL_CLIENT)
+            check(f"装防火墙后名单内 {src} 带本机标识", r if isinstance(r, str) else r[:2], (403, MESSAGE))
 
         # 本机和容器主动连名单内地址，能正常收发
         for dst in LISTED:

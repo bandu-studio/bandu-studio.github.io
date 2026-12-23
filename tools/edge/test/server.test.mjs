@@ -38,12 +38,16 @@ test("仓库里的服务器规则不写真实机器", () => {
   for (const text of Object.values(render())) assert.doesNotMatch(text, /\/home\/|\/workspace|bandu\.studio:\d|set_real_ip_from \d/);
 });
 
-test("七个标识和那句话，各处一致", () => {
+// 网站的 robots.txt 和页面脚本列七个。Worker 和服务器规则少两个，原因见 src/rules.js
+const SITE_AGENTS = ["ClaudeBot", "Claude-User", "Claude-SearchBot", "Claude-Agent", "Claude-Web", "Claude-Code", "anthropic-ai"];
+
+test("浏览器标识和那句话，各处一致", () => {
+  assert.deepEqual(AGENTS, SITE_AGENTS.filter((a) => a !== "Claude-User" && a !== "Claude-Code"));
   const read = (p) => readFileSync(join(root, "../..", p), "utf8");
   const py = read("tools/site_nav.py");
-  assert.deepEqual([...py.match(/BLOCKED_AGENTS = \(([^)]*)\)/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]), AGENTS);
+  assert.deepEqual([...py.match(/BLOCKED_AGENTS = \(([^)]*)\)/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]), SITE_AGENTS);
   assert.ok(py.includes(`BLOCKED_MESSAGE = "${MESSAGE}"`));
-  assert.deepEqual([...read("robots.txt").matchAll(/^User-agent: (.+)$/gm)].map((m) => m[1]).filter((a) => a !== "*"), AGENTS);
+  assert.deepEqual([...read("robots.txt").matchAll(/^User-agent: (.+)$/gm)].map((m) => m[1]).filter((a) => a !== "*"), SITE_AGENTS);
 });
 
 /** 先看环境变量，再看 PATH，最后看 scripts/get-test-tools.sh 解包的目录。 */

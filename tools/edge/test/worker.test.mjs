@@ -11,6 +11,8 @@ const LIST = JSON.parse(readFileSync(new URL("../src/blocklist.json", import.met
 const MESSAGE = "对方是邪恶的公司，禁止访问";
 const CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
 const OUTSIDE = "198.51.100.7"; // 文档专用地址，不在任何名单里
+// 用户在自己电脑上用 Claude Code 读网页时带的标识
+const LOCAL_CLIENT = "Claude-User (claude-code/2.1.355; +https://support.anthropic.com/)";
 
 // 用 Node 自带的实现当对照，不拿被测代码验证自己
 const oracle = new BlockList();
@@ -113,11 +115,19 @@ describe("拦和放", () => {
     for (const ip of ["34.162.46.92", "34.162.102.82", "34.162.136.91", "34.162.142.92", "34.162.183.95"]) assertPassed(await w.get({ ip }), ip);
   });
 
-  test("七个标识，不分大小写", async () => {
-    for (const name of ["ClaudeBot", "Claude-User", "Claude-SearchBot", "Claude-Agent", "Claude-Web", "Claude-Code", "anthropic-ai"]) {
+  test("五个标识，不分大小写", async () => {
+    for (const name of ["ClaudeBot", "Claude-SearchBot", "Claude-Agent", "Claude-Web", "anthropic-ai"]) {
       for (const n of [name, name.toLowerCase(), name.toUpperCase()]) assertBlocked(await w.get({ ua: `Mozilla/5.0 (compatible; ${n}/1.0)` }), n);
     }
     for (const ua of ["Claude", "Mozilla/5.0 Claude/1.0", "ClaudiaBot", "Claude User", ""]) assertPassed(await w.get({ ua }), ua);
+  });
+
+  test("名单外地址带用户本机的标识，放行", async () => {
+    for (const ip of [OUTSIDE, "2001:db8::20"]) assertPassed(await w.get({ ip, ua: LOCAL_CLIENT }), ip);
+  });
+
+  test("名单内地址带同样标识，仍拦", async () => {
+    for (const ip of ["160.79.104.1", "2607:6bc0::10"]) assertBlocked(await w.get({ ip, ua: LOCAL_CLIENT }), ip);
   });
 
   test("普通访客放行", async () => {

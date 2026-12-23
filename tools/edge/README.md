@@ -20,9 +20,15 @@
 |---|---|
 | 来源网络编号 | `AS399358`、`AS400243`、`AS401551`、`AS4167` |
 | 来源地址 | `src/blocklist.json` 里的 101 个网段 |
-| 浏览器标识 | 下面七个词，不分大小写 |
+| 浏览器标识 | 下面五个词，不分大小写 |
 
-七个词：`ClaudeBot`、`Claude-User`、`Claude-SearchBot`、`Claude-Agent`、`Claude-Web`、`Claude-Code`、`anthropic-ai`。
+五个词：`ClaudeBot`、`Claude-SearchBot`、`Claude-Agent`、`Claude-Web`、`anthropic-ai`。
+
+不按 `Claude-User` 和 `Claude-Code` 拦。用户在自己电脑上用 `Claude Code` 读网页，带的就是这两个词。
+来源是用户自己的地址。抵制的是这家公司，不是用它模型的人。
+这家公司的机器带这两个词来，照样被地址和网络编号拦住。
+
+网站的 `robots.txt`、协议、声明页和页面脚本仍列着这两个词。
 
 - 返回状态码 403，正文只有那一句话。
 - 返回头带 `Link: <https://bandu.studio/license/>; rel="blocked-by"`。这是 RFC 7725 的写法。

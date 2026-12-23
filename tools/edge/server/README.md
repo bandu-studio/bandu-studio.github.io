@@ -10,7 +10,9 @@
 | `traefik/` 下三个 | 同上，给 `traefik v2.10` 用 |
 | `nftables/bandu-block.nft` | 网络层：拦对方连进来的其他端口 |
 
-网页层按地址和七个浏览器标识拦，`/robots.txt` 例外。
+网页层按地址和五个浏览器标识拦，`/robots.txt` 例外。
+不按 `Claude-User` 和 `Claude-Code` 拦，因为用户自己电脑上的 `Claude Code` 带的就是它们。
+名单内的地址带这两个词，照样拦。
 服务器规则只按地址拦，不按网络编号。名单是生成那天的，不会自己更新。
 
 **顺序：先装网页层，再装防火墙。**
@@ -311,7 +313,7 @@ sudo nft delete table inet bandu_block
 
 ## 测过什么
 
-`nginx`、`Caddy`、`nftables` 三套在三个隔离的网络空间里测，共 240 项。
+`nginx`、`Caddy`、`nftables` 三套在三个隔离的网络空间里测，共 250 项。
 
 - 名单内地址连 22 和 8080 被拒，连 80 收到 403 和那句话。
 - 名单外地址都正常，`209.249.57.0/24` 正常。

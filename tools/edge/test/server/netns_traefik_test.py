@@ -25,7 +25,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 import netns_test as base
-from netns_test import AGENTS, LISTED, MESSAGE, SERVER_IP, UNLISTED, check, fam, sh, spawn
+from netns_test import AGENTS, LISTED, LOCAL_CLIENT, MESSAGE, SERVER_IP, UNLISTED, check, fam, sh, spawn
 
 HERE = Path(__file__).resolve()
 EDGE = HERE.parents[2]
@@ -350,6 +350,10 @@ def matrix(w):
         for src in UNLISTED:
             for agent in AGENTS:
                 refused(f"{name} {src} 标识 {agent}", w.get(src, port, ua=f"x {agent.lower()}/1"))
+        for src in UNLISTED:
+            normal(f"{name} 名单外 {src} 带本机标识", w.get(src, port, ua=LOCAL_CLIENT), port)
+        for src in LISTED:
+            refused(f"{name} 名单内 {src} 带本机标识", w.get(src, port, ua=LOCAL_CLIENT))
         normal(f"{name} 只写 Claude", w.get(port=port, ua="Claude"), port)
         r = w.get(LISTED[0], port, method="HEAD")
         check(f"{name} HEAD 不带正文", (r["status"], r["body"]), (403, ""))
@@ -365,7 +369,7 @@ def matrix(w):
 
 
 UA_SAMPLES = [*AGENTS, *[a.upper() for a in AGENTS], *[f"Mozilla/5.0 (compatible; {a.lower()}/1.0)" for a in AGENTS],
-              None, "", BROWSER, "Claude", "anthropic", "claude code", "Claude_User", "ClaudeBo", "xxClaude-Codeyy",
+              None, "", BROWSER, LOCAL_CLIENT, "Claude-User", "Claude-Code", "Claude", "anthropic", "claude code", "Claude_User", "ClaudeBo", "xxClaude-Codeyy",
               "GPTBot/1.1", [BROWSER, "ClaudeBot"], ["ClaudeBot", BROWSER], [BROWSER, "curl/8"]]
 
 

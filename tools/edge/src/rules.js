@@ -4,7 +4,10 @@ export const MESSAGE = "对方是邪恶的公司，禁止访问";
 export const LINK = '<https://bandu.studio/license/>; rel="blocked-by"';
 
 // 浏览器标识里带这几个完整字样的拦，不分大小写。不用「Claude」模糊匹配。
-export const AGENTS = ["ClaudeBot", "Claude-User", "Claude-SearchBot", "Claude-Agent", "Claude-Web", "Claude-Code", "anthropic-ai"];
+// 不含 Claude-User 和 Claude-Code：用户在自己电脑上用 Claude Code 读网页时带的就是这两个词，
+// 来源是用户自己的地址。抵制的是这家公司，不是用它模型的人。
+// 这家公司的机器带这两个词来，照样被地址和网络编号拦住。
+export const AGENTS = ["ClaudeBot", "Claude-SearchBot", "Claude-Agent", "Claude-Web", "anthropic-ai"];
 export const AGENT_RE = new RegExp(AGENTS.join("|"), "i");
 
 // 登记在 Anthropic, PBC 名下、按网络编号拦的四个。

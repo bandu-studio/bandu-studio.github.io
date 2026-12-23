@@ -9,7 +9,7 @@
 	}
 	@bandu_ua {
 		not path /robots.txt
-		header_regexp User-Agent (?i)(ClaudeBot|Claude-User|Claude-SearchBot|Claude-Agent|Claude-Web|Claude-Code|anthropic-ai)
+		header_regexp User-Agent (?i)(ClaudeBot|Claude-SearchBot|Claude-Agent|Claude-Web|anthropic-ai)
 	}
 	route @bandu_ip {
 		header Content-Type "text/plain; charset=utf-8"
