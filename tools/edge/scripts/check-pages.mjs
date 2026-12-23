@@ -38,4 +38,5 @@ for (const path of ["/", "/music/", "/license/"]) {
   }
 }
 ws.close(); chrome.kill(); await new Promise((ok) => chrome.on("exit", ok));
-rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+await new Promise((ok) => setTimeout(ok, 1000)); // 子进程收尾完再删临时目录
+try { rmSync(profile, { recursive: true, force: true, maxRetries: 10 }); } catch { console.error(`临时目录没删干净：${profile}`); }
