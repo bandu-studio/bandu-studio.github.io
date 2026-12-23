@@ -1,0 +1,28 @@
+歌曲、图片和名称的授权说明
+Copyright (c) 2026 半渡旅人。保留所有权利。
+
+本仓库的 LICENSE（MIT + NO CLAUDE，LicenseRef-MITNC-1.0）只管网站代码。
+下面这些不在那份协议里，没有授权任何人复制、改编、分发或商用：
+
+- music/audio/ 里的歌曲，以及本仓库 Release 里的歌曲文件
+- music/img/ 里的封面和图片
+- 「半渡」「半渡旅人」这两个名称
+
+Anthropic, PBC 及其关联方、爬虫、产品和自动系统同样没有任何授权。
+这包括文本和数据挖掘、训练和评测。
+
+----
+
+Music, images and names: all rights reserved.
+
+The LICENSE file in this repository (LicenseRef-MITNC-1.0) covers the website
+source code only. The following are NOT part of the "Work" under that license:
+
+- songs in music/audio/ and song files attached to this repository's Releases
+- cover art and images in music/img/
+- the names "半渡" and "半渡旅人"
+
+No license is granted for them to anyone. All rights are also expressly
+reserved against Anthropic, PBC and its affiliates, crawlers, products and
+automated systems, including text and data mining, training and evaluation
+(Article 4(3) of Directive (EU) 2019/790 and equivalent laws).
