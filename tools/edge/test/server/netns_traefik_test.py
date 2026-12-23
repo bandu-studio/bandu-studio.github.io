@@ -3,6 +3,7 @@
 由 test/server.test.mjs 这样调起：
   unshare --user --map-root-user --net --mount python3 netns_traefik_test.py
 需要官方的 traefik v2.10.7（环境变量 TRAEFIK_BIN）、node（NODE_BIN）和 openssl。
+环境变量 REPLY_PYTHON 可以指定用哪个 Python 跑回应程序，默认和本脚本相同。
 有 NGINX_BIN 时顺带和 nginx 那份对一遍浏览器标识。末尾加 --bench 只量装前装后的延迟。
 
 两个空间：server 跑 traefik、原网站和回应程序，peer 扮演外网来访者。
@@ -249,7 +250,7 @@ certificatesResolvers:
         self.wait("原网站起来", lambda: self.get(port=SECURE, host="other.example.com")["status"] == 200)
 
     def start_reply(self):
-        self.reply = spawn([sys.executable, "-I", str(EDGE / "server/traefik/bandu-reply.py"), "18403"])
+        self.reply = spawn([os.environ.get("REPLY_PYTHON", sys.executable), "-I", str(EDGE / "server/traefik/bandu-reply.py"), "18403"])
         base.wait_port(18403)
 
     def start_traefik(self):

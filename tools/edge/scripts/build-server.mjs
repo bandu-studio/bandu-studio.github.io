@@ -91,7 +91,8 @@ ${router("bandu-block-https", "$https", true)}
 ${head}
 """给 traefik 提供那一句话。只听本机，不记日志。用法：reply.py 端口"""
 import sys
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from socketserver import ThreadingMixIn
 
 BODY = "${MESSAGE}".encode()
 
@@ -119,7 +120,9 @@ class Reply(BaseHTTPRequestHandler):
         pass
 
 
-class Server(ThreadingHTTPServer):
+# 要能在 Python 3.6 上跑，那一版没有现成的多线程 HTTP 服务类
+class Server(ThreadingMixIn, HTTPServer):
+    daemon_threads = True
     request_queue_size = 128
 
 

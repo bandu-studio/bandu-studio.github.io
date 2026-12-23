@@ -2,7 +2,8 @@
 # 由 scripts/build-server.mjs 生成。名单日期 2026-12-23，共 101 个网段。
 """给 traefik 提供那一句话。只听本机，不记日志。用法：reply.py 端口"""
 import sys
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from socketserver import ThreadingMixIn
 
 BODY = "对方是邪恶的公司，禁止访问".encode()
 
@@ -30,7 +31,9 @@ class Reply(BaseHTTPRequestHandler):
         pass
 
 
-class Server(ThreadingHTTPServer):
+# 要能在 Python 3.6 上跑，那一版没有现成的多线程 HTTP 服务类
+class Server(ThreadingMixIn, HTTPServer):
+    daemon_threads = True
     request_queue_size = 128
 
 

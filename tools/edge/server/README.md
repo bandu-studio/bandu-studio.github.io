@@ -96,6 +96,7 @@ sudo sed -i '/bandu.block/d; /order route first/d' /etc/caddy/Caddyfile && sudo 
 | `traefik/bandu-reply.service` | 让回应程序常驻 |
 
 回应程序只听 `127.0.0.1:18403`，不记日志。
+需要 `Python 3.6` 以上、`systemd 239` 以上。
 
 ### 装之前要核的
 
@@ -129,7 +130,13 @@ docker ps -q | xargs docker inspect --format '{{json .Config.Labels}}' | grep -o
 `/api/rawdata` 开着的话，也能在那里核每条路由。
 
 5. 端口 18403 没人用：`ss -ltn | grep 18403` 应当没有输出。
-6. 有 `/usr/bin/python3` 和 `systemd`。
+6. `/usr/bin/python3` 是 3.6 以上，`systemd` 是 239 以上。用下面两条命令查：
+
+```sh
+/usr/bin/python3 --version
+systemctl --version
+```
+
 7. 现有配置里没有叫 `bandu-block` 开头的名字。
 
 ### 安装
@@ -323,6 +330,13 @@ sudo nft delete table inet bandu_block
 - 放进、删掉、写坏文件，停掉回应程序。全程普通访客没有失败请求。
 - 浏览器标识的判断和 `nginx` 那份一致。
 - 没测过真实的 `Docker`、真实签发的证书和 `systemd` 安装过程。
+- 回应程序在 `Python 3.6.8` 和 `3.12.3` 上各跑过一遍上面这组测试。
+- `service` 文件过了 `systemd 255` 的 `systemd-analyze verify`。
+- `systemd 239` 只对照官方更新记录和手册核过版本，没有实跑。
+
+回应程序另有一组单独的测试。有 `Python 3.6` 就实跑，没有就只查源码写法。
+把它的位置写进环境变量 `PYTHON36_BIN`，再跑 `npm test`。
+上面的端到端测试用环境变量 `REPLY_PYTHON` 指定回应程序的 `Python`。
 
 装前装后各压一次，单条连接的中位耗时如下。日期是 2026-12-23。
 
