@@ -84,6 +84,10 @@
   }
 
   audio.addEventListener('play', marks);
+  // 真放出声了，告诉统计（assets/stats.js）。没开统计时没人听这个事件
+  audio.addEventListener('playing', function () {
+    if (current) document.dispatchEvent(new CustomEvent('bandu:playing', { detail: { id: current.id, title: current.title } }));
+  });
   audio.addEventListener('pause', marks);
   audio.addEventListener('ended', function () { step(1); });
   audio.addEventListener('loadedmetadata', function () { el.dur.textContent = mmss(audio.duration); });

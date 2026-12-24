@@ -83,11 +83,11 @@ def card(f, cls: str) -> str:
     src = FILMS_URL + file_name(f, "720p")
     links = []
     if f.get("bilibili"):
-        links.append(f'<a class="pf" href="https://www.bilibili.com/video/{esc(f["bilibili"])}" rel="noopener">B 站</a>')
+        links.append(f'<a class="pf" href="https://www.bilibili.com/video/{esc(f["bilibili"])}" rel="noopener" data-to="bilibili">B 站</a>')
     if f.get("douyin"):
-        links.append(f'<a class="pf" href="https://www.douyin.com/video/{esc(f["douyin"])}" rel="noopener">抖音</a>')
+        links.append(f'<a class="pf" href="https://www.douyin.com/video/{esc(f["douyin"])}" rel="noopener" data-to="douyin">抖音</a>')
     if f.get("channels"):     # 视频号没有固定的网址格式，数据里填完整网址
-        links.append(f'<a class="pf" href="{esc(f["channels"])}" rel="noopener">视频号</a>')
+        links.append(f'<a class="pf" href="{esc(f["channels"])}" rel="noopener" data-to="channels">视频号</a>')
     intro = "".join(f"<p>{esc(x)}</p>" for x in f["intro"])
     return f"""
 <article class="film{cls}" id="{esc(f['id'])}" aria-labelledby="h-{esc(f['id'])}">
@@ -315,6 +315,7 @@ def check(data, site, d) -> list[str]:
         bad.append("films.json 里有重复的片子")
     if PAGE.is_file():
         bad += site_mod.jumpbar_problems(PAGE.read_text(encoding="utf-8"), jump_items(data), "条", "part", '<article class="film')
+    bad += site_mod.stats_problems(site)
     for f in films(data):
         if f.get("channels") and not f["channels"].startswith("https://"):
             bad.append(f"{f['title']} 的视频号链接不是 https 开头：{f['channels']}")

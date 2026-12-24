@@ -13,6 +13,13 @@ python3 tools/build_video.py build
 python3 tools/build_video.py check --films <片子目录>
 ```
 
+## 统计
+
+用 GoatCounter 托管版。收数地址填在 `_data/site.json` 的 `goatcounter`，空着时页面没有统计脚本。
+埋点在 `assets/stats.js`。
+
+`assets/count.js` 是第三方文件（GoatCounter，ISC 许可），不归本站协议，来源和许可写在文件头。
+
 ## 协议
 
 网站代码按 [MIT + NO CLAUDE](LICENSE) 协议公开，标识是 `LicenseRef-MITNC-1.0`。

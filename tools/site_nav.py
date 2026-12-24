@@ -9,6 +9,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import re
@@ -78,13 +79,44 @@ def jumpbar_problems(page: str, items, unit: str, section_class: str, entry: str
     return bad
 
 
-def head_html() -> str:
+def stats_url(site: dict) -> str:
+    return (site.get("goatcounter") or "").strip()
+
+
+def stats_html(site: dict) -> str:
+    """统计脚本。收数地址为空时什么都不出，页面不会往外发请求。"""
+    url = stats_url(site)
+    if not url:
+        return ""
+    v = {n: hashlib.sha256((ROOT / "assets" / n).read_bytes()).hexdigest()[:10] for n in ("count.js", "stats.js")}
+    return (f'<script data-goatcounter="{esc(url)}" async src="/assets/count.js?v={v["count.js"]}"></script>'
+            f'<script src="/assets/stats.js?v={v["stats.js"]}" defer></script>')
+
+
+def stats_problems(site: dict) -> list[str]:
+    """收数地址和页面对得上：空着时哪一页都没有统计脚本，填了就每一页都有。"""
+    url = stats_url(site)
+    bad = []
+    # 只认 https。本机测试用的假地址例外
+    if url and not re.match(r"(https://[^/]+|http://127\.0\.0\.1:\d+)/count$", url):
+        bad.append(f"_data/site.json 的 goatcounter 要写成 https://<代号>.goatcounter.com/count，现在是 {url}")
+    for path in PAGES:
+        page = path.read_text(encoding="utf-8")
+        has = [w for w in ("assets/count.js", "assets/stats.js", "data-goatcounter") if w in page]
+        if not url and has:
+            bad.append(f"收数地址是空的，{path.relative_to(ROOT)} 里却有统计脚本：{has}")
+        if url and (len(has) != 3 or esc(url) not in page):
+            bad.append(f"{path.relative_to(ROOT)} 缺统计脚本，或收数地址不对")
+    return bad
+
+
+def head_html(site: dict) -> str:
     # 先停掉页面的继续加载，再把整页换掉。解析完成时再换一次，免得有内容漏进来
     block = (f'if(/{"|".join(BLOCKED_AGENTS)}/i.test(navigator.userAgent)){{'
              'var deny=function(){document.documentElement.innerHTML='
              f"""'<head><meta charset="utf-8"><title>{BLOCKED_MESSAGE}</title></head><body>{BLOCKED_MESSAGE}</body>'}};"""
              'window.stop();deny();document.addEventListener("DOMContentLoaded",deny)}')
-    return f'<link rel="license" href="{LICENSE_URL}"><script>{block}</script>'
+    return f'<link rel="license" href="{LICENSE_URL}"><script>{block}</script>{stats_html(site)}'
 
 
 def footer_html(site: dict, extra: str = "") -> str:
@@ -100,7 +132,7 @@ def footer_html(site: dict, extra: str = "") -> str:
 
 def fill(page: str, site: dict, current: str, footer_extra: str = "") -> str:
     """把页面里各对标记之间的内容换成生成的内容。"""
-    parts = [("head", head_html()), ("nav", nav_html(site, current)),
+    parts = [("head", head_html(site)), ("nav", nav_html(site, current)),
              ("footer", footer_html(site, footer_extra))]
     if current == LICENSE_URL:
         parts.append(("license", f'<pre class="license-text" lang="en">{esc(LICENSE.read_text(encoding="utf-8"))}</pre>'))
