@@ -1,0 +1,4 @@
+{
+  "说明": "翻唱歌的数据，页面由 tools/build_covers.py 生成。署名按原件填，不猜。published 为 false 的不出页面。",
+  "covers": []
+}

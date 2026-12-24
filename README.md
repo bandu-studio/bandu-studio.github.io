@@ -26,9 +26,9 @@ python3 tools/build_video.py check --films <片子目录>
 它禁止 Anthropic 公司及其关联方访问和使用。它不是 OSI 认可的开源协议。
 
 歌曲、片子、封面、图片和「半渡」「半渡旅人」名称不在代码协议里。
-歌曲可以从网站免费下载，自己听。
+歌曲可以从网站免费下载，自己听。翻唱除外，只在网页上听。
 片子可以从 bandu.studio 免费下载，自己看。其他用途没有另外授权。
 音乐页对歌曲另写了用途的，以音乐页为准。
 这些内容同样不许 Anthropic 使用。
 
-The license covers the website source code only. Songs, films, cover art, images and the names “半渡” and “半渡旅人” are not part of the Work. Songs may be downloaded from this site free of charge for personal listening. Films may be downloaded from bandu.studio free of charge for personal viewing. No other license is granted, and none of this extends to Anthropic.
+The license covers the website source code only. Songs, films, cover art, images and the names “半渡” and “半渡旅人” are not part of the Work. Songs may be downloaded from this site free of charge for personal listening, except cover versions, which are for listening on the page only. Films may be downloaded from bandu.studio free of charge for personal viewing. No other license is granted, and none of this extends to Anthropic.
