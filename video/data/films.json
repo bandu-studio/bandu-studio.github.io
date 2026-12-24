@@ -1,5 +1,5 @@
 {
-  "说明": "视频页的正本。改完跑 python3 tools/build_video.py build，再跑 check。片子文件在 bandu-films 仓库，网址是 /films/<英文名>-720p.mp4 和 -1080p.mp4。bytes 照那边的 manifest.json 填。latest 是首页放封面的那一条。",
+  "说明": "视频页的正本。改完跑 python3 tools/build_video.py build，再跑 check。片子文件在 bandu-films 仓库，网址是 /films/<英文名>-720p.mp4 和 -1080p.mp4。bytes 照那边的 manifest.json 填。latest 是首页放封面的那一条。channels 是视频号的完整网址，空着就不出按钮。",
   "latest": "christmas-sleigh",
   "sections": [
     {
@@ -19,6 +19,7 @@
           ],
           "bilibili": "BV1TJUQzwEo3",
           "douyin": "7722420516279029046",
+          "channels": "",
           "bytes": {"720p": 60814795, "1080p": 90168294}
         },
         {
@@ -32,7 +33,8 @@
             "春卷带它去找巡游队。"
           ],
           "bilibili": "BV1VF17zKE1x",
-          "douyin": "",
+          "douyin": "7712458712828562724",
+          "channels": "",
           "bytes": {"720p": 33850268, "1080p": 86447505}
         },
         {
@@ -47,6 +49,7 @@
           ],
           "bilibili": "BV1Hk1jzmEzg",
           "douyin": "7710875759086161193",
+          "channels": "",
           "bytes": {"720p": 20646503, "1080p": 61916552}
         },
         {
@@ -61,6 +64,7 @@
           ],
           "bilibili": "BV1Wz1jzSEPg",
           "douyin": "7710701566478634282",
+          "channels": "",
           "bytes": {"720p": 17108206, "1080p": 51061043}
         }
       ]
@@ -82,6 +86,7 @@
           ],
           "bilibili": "BV1X21JzrEJr",
           "douyin": "7708975333260676394",
+          "channels": "",
           "bytes": {"720p": 58971843, "1080p": 90339516}
         }
       ]

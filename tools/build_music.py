@@ -503,15 +503,16 @@ def track_html(al, t, i, links, show_moods) -> str:
 </li>"""
 
 
+def jump_items(cat):
+    return [(al["id"], al["title"], len(al["tracks"])) for al in cat["albums"]]
+
+
 def render(cat, links, site) -> str:
     base = site["url"].rstrip("/") + "/music/"
     show_moods = moods_distinct(cat)
     n_tracks = sum(len(al["tracks"]) for al in cat["albums"])
 
-    nav = "".join(
-        f'<li><a href="#{esc(al["id"])}">{esc(al["title"])}<small>{len(al["tracks"])} 首</small></a></li>'
-        for al in cat["albums"]
-    )
+    nav = site_mod.jumpbar_html("合集", jump_items(cat), "首")
     sections, player_tracks = [], []
     for al in cat["albums"]:
         rows = []
@@ -554,6 +555,7 @@ def render(cat, links, site) -> str:
         data_json=data_json,
         icon_prev=ICON_PREV, icon_play=ICON_PLAY, icon_next=ICON_NEXT,
         v_site=asset_hash(SITE_CSS), v_css=asset_hash(MUSIC / "music.css"), v_js=asset_hash(MUSIC / "player.js"),
+        v_jcss=asset_hash(ROOT / "assets" / "jumpbar.css"), v_jjs=asset_hash(ROOT / "assets" / "jumpbar.js"),
     )
     extra = (f'<p>{esc(AI_NOTE)}</p>'
              f'<p>{len(cat["albums"])} 张合集，{n_tracks} 首。更新于 {esc(cat["updated"])}。</p>')
@@ -588,6 +590,7 @@ PAGE_TMPL = """<!doctype html>
 <link rel="icon" href="img/avatar.jpg">
 <link rel="apple-touch-icon" href="img/avatar.jpg">
 <link rel="stylesheet" href="../assets/site.css?v={v_site}">
+<link rel="stylesheet" href="/assets/jumpbar.css?v={v_jcss}">
 <link rel="stylesheet" href="music.css?v={v_css}">
 <!-- site:head --><!-- /site:head -->
 <!-- 这一页由 tools/build_music.py 生成，不手改。改链接改 music/data/links.json，改导航改 _data/site.json。 -->
@@ -614,7 +617,7 @@ PAGE_TMPL = """<!doctype html>
     <p>iPhone 不能从网页直接导进音乐 App，只有 Mac 能。</p>
   </div>
 </div>
-<nav class="albums" aria-label="合集"><ul>{nav}</ul></nav>
+{nav}
 {sections}
 </main>
 </div>
@@ -649,6 +652,7 @@ PAGE_TMPL = """<!doctype html>
 </div>
 <script type="application/json" id="music-data">{data_json}</script>
 <script src="player.js?v={v_js}" defer></script>
+<script src="/assets/jumpbar.js?v={v_jjs}" defer></script>
 </body>
 </html>
 """
@@ -756,6 +760,7 @@ def check(cat, links) -> list[str]:
 def cmd_check(a) -> None:
     cat, links, music, pages = build_all()
     bad = check(cat, links)
+    bad += site_mod.jumpbar_problems(PAGE.read_text(encoding="utf-8"), jump_items(cat), "首", "album", '<li class="track"')
     if PAGE.read_text(encoding="utf-8") != music:
         bad.append("music/index.html 和数据对不上，跑 python3 tools/build_music.py build")
     for path, text in pages.items():

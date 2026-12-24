@@ -1,5 +1,4 @@
 /* 音乐页自己的样式。颜色变量在 /assets/site.css。 */
-html { scroll-behavior: smooth; }
 body { padding-bottom: 112px; }
 .wrap { max-width: 960px; margin: 0 auto; padding: 0 16px; }
 
@@ -14,25 +13,6 @@ header.artist .tagline { margin: 6px 0 0; font-size: 18px; color: var(--muted); 
 .note h2 { margin: 0 0 6px; font-size: 16px; }
 .note p { margin: 0 0 6px; font-size: 15px; color: var(--muted); max-width: 38rem; }
 .note p:last-child { margin-bottom: 0; }
-
-/* 合集跳转条：往下滚一直跟着，手机上横着滑 */
-nav.albums {
-  position: sticky; top: 0; z-index: 20; margin: 0 -16px; padding: 10px 16px;
-  background: var(--bar); backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px);
-  border-bottom: 1px solid var(--line);
-}
-nav.albums ul {
-  list-style: none; margin: 0; padding: 0; display: flex; gap: 8px;
-  overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
-}
-nav.albums ul::-webkit-scrollbar { display: none; }
-nav.albums a {
-  display: block; white-space: nowrap; text-decoration: none; color: var(--fg);
-  background: var(--chip); border: 1px solid transparent; border-radius: 999px; padding: 5px 14px; font-size: 15px;
-}
-nav.albums small { color: var(--muted); margin-left: 6px; font-size: 13px; }
-nav.albums a.is-current { background: var(--accent); color: var(--accent-fg); }
-nav.albums a.is-current small { color: inherit; opacity: .8; }
 
 /* 合集 */
 section.album { padding: 40px 0 8px; scroll-margin-top: 56px; }
@@ -121,7 +101,6 @@ details.more dd { margin: 0; }
   .tcover { float: left; width: 72px; height: 72px; margin: 4px 14px 6px 0; }
   ul.moods, .actions { clear: both; }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 ul.inst { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 6px; }
 ul.inst li { font-size: 13px; background: var(--chip); border-radius: 6px; padding: 1px 8px; }
 .play-all { white-space: nowrap; }

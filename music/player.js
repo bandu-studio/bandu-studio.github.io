@@ -1,4 +1,4 @@
-// 音乐页：底部播放条、播放整张、复制这首的链接、合集跳转条亮当前那张。
+// 音乐页：底部播放条、播放整张、复制这首的链接。
 // 曲目数据由 tools/build_music.py 写在页里的 #music-data。没有脚本时，试听按钮直接打开音频文件。
 (function () {
   'use strict';
@@ -246,28 +246,5 @@
   }
   window.addEventListener('hashchange', function () { land(true); });
 
-  // 合集跳转条：亮起当前看到的那张，手机上把它滑进视野
-  var chips = $$('nav.albums a');
-  var sections = chips.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); });
-  var bar = $('nav.albums ul');
-  var lit = -1;
-  function spy() {
-    var y = 90, k = -1;
-    sections.forEach(function (s, i) { if (s && s.getBoundingClientRect().top <= y) k = i; });
-    if (k === lit) return;
-    lit = k;
-    chips.forEach(function (a, i) {
-      a.classList.toggle('is-current', i === k);
-      if (i === k) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current');
-    });
-    if (k >= 0) {
-      var c = chips[k];
-      var left = c.offsetLeft - (bar.clientWidth - c.offsetWidth) / 2;
-      bar.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
-    }
-  }
-  window.addEventListener('scroll', spy, { passive: true });
-  window.addEventListener('resize', spy);
-  spy();
   marks();
 })();

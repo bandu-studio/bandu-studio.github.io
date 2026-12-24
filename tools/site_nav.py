@@ -51,6 +51,33 @@ def nav_html(site: dict, current: str) -> str:
     )
 
 
+def jumpbar_html(label: str, items, unit: str, bottom_last: bool = False) -> str:
+    """页内分区跳转条。items 是 (段落 id, 名字, 条数)。样式和脚本在 assets/jumpbar.*。"""
+    lis = "".join(f'<li><a href="#{esc(i)}">{esc(t)}<small>{n} {unit}</small></a></li>' for i, t, n in items)
+    extra = " data-bottom-last" if bottom_last else ""
+    return f'<nav class="jumpbar" aria-label="{esc(label)}"{extra}><ul>{lis}</ul></nav>'
+
+
+def jumpbar_problems(page: str, items, unit: str, section_class: str, entry: str) -> list[str]:
+    """直接读页面文件核跳转条：按钮和段落一一对上、顺序一致，条数和段里实际的条目、和数据都一致。
+    entry 是段里一条内容开头的那串字。"""
+    nav = re.search(r'<nav class="jumpbar"[^>]*>.*?</nav>', page, re.S)
+    if not nav:
+        return ["页面里没有分区跳转条"]
+    chips = re.findall(rf'<a href="#([^"]+)">[^<]*<small>(\d+) {unit}</small></a>', nav[0])
+    secs = [(m[1], m[2].count(entry)) for m in
+            re.finditer(rf'<section class="{section_class}" id="([^"]+)"(.*?)</section>', page, re.S)]
+    want = [i for i, _t, _n in items]
+    bad = []
+    if [c[0] for c in chips] != want or [s[0] for s in secs] != want:
+        bad.append(f"跳转按钮和段落对不上：按钮 {[c[0] for c in chips]}，段落 {[s[0] for s in secs]}，数据 {want}")
+        return bad
+    for (i, _t, n), (_c, shown), (_s, real) in zip(items, chips, secs):
+        if not int(shown) == real == n:
+            bad.append(f"跳转条的条数不对：{i} 按钮写 {shown}，段里有 {real}，数据是 {n}")
+    return bad
+
+
 def head_html() -> str:
     # 先停掉页面的继续加载，再把整页换掉。解析完成时再换一次，免得有内容漏进来
     block = (f'if(/{"|".join(BLOCKED_AGENTS)}/i.test(navigator.userAgent)){{'

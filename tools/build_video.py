@@ -86,6 +86,8 @@ def card(f, cls: str) -> str:
         links.append(f'<a class="pf" href="https://www.bilibili.com/video/{esc(f["bilibili"])}" rel="noopener">B 站</a>')
     if f.get("douyin"):
         links.append(f'<a class="pf" href="https://www.douyin.com/video/{esc(f["douyin"])}" rel="noopener">抖音</a>')
+    if f.get("channels"):     # 视频号没有固定的网址格式，数据里填完整网址
+        links.append(f'<a class="pf" href="{esc(f["channels"])}" rel="noopener">视频号</a>')
     intro = "".join(f"<p>{esc(x)}</p>" for x in f["intro"])
     return f"""
 <article class="film{cls}" id="{esc(f['id'])}" aria-labelledby="h-{esc(f['id'])}">
@@ -100,6 +102,10 @@ def card(f, cls: str) -> str:
     <div class="actions"><a class="dl" href="{FILMS_URL}{file_name(f, '1080p')}" download="{title}.mp4">下载 1080p · {mb(f['bytes']['1080p'])}</a>{''.join(links)}</div>
   </div>
 </article>"""
+
+
+def jump_items(data):
+    return [(s["id"], s["title"], len(s["films"])) for s in data["sections"]]
 
 
 def section(s, lead_film: bool) -> str:
@@ -132,6 +138,8 @@ def render(data, site) -> str:
         desc=esc(DESC), base=esc(base), share_alt=esc(share_alt),
         v_share=asset_hash(IMG / "share.jpg"),
         v_site=asset_hash(SITE_CSS), v_css=asset_hash(CSS),
+        v_jcss=asset_hash(ROOT / "assets" / "jumpbar.css"), v_jjs=asset_hash(ROOT / "assets" / "jumpbar.js"),
+        nav=site_mod.jumpbar_html("系列", jump_items(data), "条", bottom_last=True),
         sections="".join(section(s, i == 0) for i, s in enumerate(data["sections"])),
     )
     return site_mod.fill(page, site, "/video/")
@@ -172,6 +180,7 @@ PAGE_TMPL = """<!doctype html>
 <meta name="twitter:image" content="{base}img/share.jpg?v={v_share}">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/assets/site.css?v={v_site}">
+<link rel="stylesheet" href="/assets/jumpbar.css?v={v_jcss}">
 <link rel="stylesheet" href="video.css?v={v_css}">
 <!-- site:head --><!-- /site:head -->
 <!-- 这一页由 tools/build_video.py 生成，不手改。改片子改 video/data/films.json，改导航改 _data/site.json。 -->
@@ -179,7 +188,8 @@ PAGE_TMPL = """<!doctype html>
 <body>
 <header><!-- site:nav --><!-- /site:nav --></header>
 <main class="wrap">
-<h1>视频</h1>{sections}
+<h1>视频</h1>
+{nav}{sections}
 </main>
 <!-- site:footer --><!-- /site:footer -->
 <script>
@@ -189,6 +199,7 @@ document.addEventListener("play", function (e) {{
   for (var i = 0; i < all.length; i++) if (all[i] !== e.target) all[i].pause();
 }}, true);
 </script>
+<script src="/assets/jumpbar.js?v={v_jjs}" defer></script>
 </body>
 </html>
 """
@@ -302,6 +313,11 @@ def check(data, site, d) -> list[str]:
     ids = [f["id"] for f in films(data)]
     if len(ids) != len(set(ids)):
         bad.append("films.json 里有重复的片子")
+    if PAGE.is_file():
+        bad += site_mod.jumpbar_problems(PAGE.read_text(encoding="utf-8"), jump_items(data), "条", "part", '<article class="film')
+    for f in films(data):
+        if f.get("channels") and not f["channels"].startswith("https://"):
+            bad.append(f"{f['title']} 的视频号链接不是 https 开头：{f['channels']}")
     return bad + check_words(data, page) + check_films(data, d)
 
 

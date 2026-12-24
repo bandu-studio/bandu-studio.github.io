@@ -22,7 +22,8 @@
 <meta name="twitter:image" content="https://bandu.studio/video/img/share.jpg?v=68d80609de">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/assets/site.css?v=17c6549b79">
-<link rel="stylesheet" href="video.css?v=7d3f06a653">
+<link rel="stylesheet" href="/assets/jumpbar.css?v=d5711f6fa4">
+<link rel="stylesheet" href="video.css?v=42d8730bdb">
 <!-- site:head --><link rel="license" href="/license/"><script>if(/ClaudeBot|Claude-User|Claude-SearchBot|Claude-Agent|Claude-Web|Claude-Code|anthropic-ai/i.test(navigator.userAgent)){var deny=function(){document.documentElement.innerHTML='<head><meta charset="utf-8"><title>对方是邪恶的公司，禁止访问</title></head><body>对方是邪恶的公司，禁止访问</body>'};window.stop();deny();document.addEventListener("DOMContentLoaded",deny)}</script><!-- /site:head -->
 <!-- 这一页由 tools/build_video.py 生成，不手改。改片子改 video/data/films.json，改导航改 _data/site.json。 -->
 </head>
@@ -30,6 +31,7 @@
 <header><!-- site:nav --><nav class="site-nav" aria-label="全站"><a class="site-brand" href="/">半渡</a><ul><li><a href="/">首页</a></li><li><a href="/video/" aria-current="page">视频</a></li><li><a href="/music/">音乐</a></li></ul></nav><!-- /site:nav --></header>
 <main class="wrap">
 <h1>视频</h1>
+<nav class="jumpbar" aria-label="系列" data-bottom-last><ul><li><a href="#chunjuan">春卷<small>4 条</small></a></li><li><a href="#zhaji">半渡札记<small>1 条</small></a></li></ul></nav>
 <section class="part" id="chunjuan" aria-labelledby="h-chunjuan">
   <div class="phead">
     <h2 id="h-chunjuan">春卷</h2>
@@ -57,7 +59,7 @@
     <h3 id="h-lost-ellipsis">游乐园弄丢了一个省略号</h3>
     <p class="sub"><span>找不到它，乐园就不开灯</span><span class="dur">1:38</span></p>
     <div class="intro"><p>游乐园的灯只亮了一半，长椅上坐着一个只会说“……”的小家伙。</p><p>春卷马上翻译：它叫小泡，走丢了，还想吃棉花糖。</p><p>春卷带它去找巡游队。</p></div>
-    <div class="actions"><a class="dl" href="/films/lost-ellipsis-1080p.mp4" download="游乐园弄丢了一个省略号.mp4">下载 1080p · 86 MB</a><a class="pf" href="https://www.bilibili.com/video/BV1VF17zKE1x" rel="noopener">B 站</a></div>
+    <div class="actions"><a class="dl" href="/films/lost-ellipsis-1080p.mp4" download="游乐园弄丢了一个省略号.mp4">下载 1080p · 86 MB</a><a class="pf" href="https://www.bilibili.com/video/BV1VF17zKE1x" rel="noopener">B 站</a><a class="pf" href="https://www.douyin.com/video/7712458712828562724" rel="noopener">抖音</a></div>
   </div>
 </article>
 <article class="film" id="how-chunjuan-was-born" aria-labelledby="h-how-chunjuan-was-born">
@@ -115,5 +117,6 @@ document.addEventListener("play", function (e) {
   for (var i = 0; i < all.length; i++) if (all[i] !== e.target) all[i].pause();
 }, true);
 </script>
+<script src="/assets/jumpbar.js?v=de98980698" defer></script>
 </body>
 </html>

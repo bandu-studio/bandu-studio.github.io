@@ -1,0 +1,20 @@
+/* 页内分区跳转条，音乐页和视频页共用。往下滚一直跟着，手机上横着滑。配套脚本 /assets/jumpbar.js。 */
+html { scroll-behavior: smooth; }
+nav.jumpbar {
+  position: sticky; top: 0; z-index: 20; margin: 0 -16px; padding: 10px 16px;
+  background: var(--bar); backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+nav.jumpbar ul {
+  list-style: none; margin: 0; padding: 0; display: flex; gap: 8px;
+  overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+nav.jumpbar ul::-webkit-scrollbar { display: none; }
+nav.jumpbar a {
+  display: block; white-space: nowrap; text-decoration: none; color: var(--fg);
+  background: var(--chip); border: 1px solid transparent; border-radius: 999px; padding: 5px 14px; font-size: 15px;
+}
+nav.jumpbar small { color: var(--muted); margin-left: 6px; font-size: 13px; }
+nav.jumpbar a.is-current { background: var(--accent); color: var(--accent-fg); }
+nav.jumpbar a.is-current small { color: inherit; opacity: .8; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
