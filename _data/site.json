@@ -1,10 +1,14 @@
 {
-  "说明": "全站共用的导航和页尾。加栏目、改页尾只改这一份，再跑 python3 tools/build_music.py build，首页和音乐页一起更新。",
+  "说明": "全站共用的导航和页尾。加栏目、改页尾只改这一份，再跑 python3 tools/build_music.py build，首页、音乐页和视频页的导航一起更新。",
   "url": "https://bandu.studio",
   "nav": [
     {
       "title": "首页",
       "href": "/"
+    },
+    {
+      "title": "视频",
+      "href": "/video/"
     },
     {
       "title": "音乐",

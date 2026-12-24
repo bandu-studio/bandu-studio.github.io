@@ -25,6 +25,7 @@ BLOCKED_MESSAGE = "对方是邪恶的公司，禁止访问"
 # 用了全站顶栏和页尾的页面：路径、在导航里算哪一项
 PAGES = {
     ROOT / "index.html": "/",
+    ROOT / "video" / "index.html": "/video/",
     ROOT / "music" / "index.html": "/music/",
     ROOT / "license" / "index.html": LICENSE_URL,
 }
