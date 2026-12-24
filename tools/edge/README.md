@@ -1,6 +1,6 @@
 # bandu.studio 拦截程序和部署说明
 
-这份说明写给拿到账号以后动手的人。程序写好并在本机测过，还没有部署。
+这份说明写给拿到账号以后动手的人。`Cloudflare` 这一层写好并在本机测过，还没有部署。服务器用的规则已经在用，见 [`server/`](server/README.md)。
 
 网站放在 `GitHub Pages`。它不能按 IP 拦，也不能自定义返回内容。
 所以在前面加一层 `Cloudflare Workers` 免费版。
