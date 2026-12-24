@@ -30,7 +30,6 @@ MEDIA = CONTACT / "media"
 SHARE = CONTACT / "img" / "share.jpg"
 
 VIDEO_MAX = 1_500_000
-DESC = "想做片，想把 AI 用进业务，看看做过的，发私信聊。"
 # 这一页不许出现：价钱、承接接单一类的字、微信号和二维码
 BANNED = re.compile(r"承接|接单|价钱|价格|报价|收费|\d\s*(?:万)?元|[¥￥]|微信号|加微信|二维码|wxid|weixin")
 
@@ -75,7 +74,7 @@ def account(a) -> str:
 def render(data, site) -> str:
     base = site["url"].rstrip("/") + "/contact/"
     page = PAGE_TMPL.format(
-        title=esc(data["title"]), desc=esc(DESC), base=esc(base),
+        title=esc(data["title"]), desc=esc(data["lead"]), base=esc(base),
         v_share=asset_hash(SHARE), v_site=asset_hash(video_mod.SITE_CSS),
         v_css=asset_hash(CSS), v_js=asset_hash(JS),
         lead=esc(data["lead"]), cards_title=esc(data["cards_title"]),
