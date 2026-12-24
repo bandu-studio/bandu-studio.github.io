@@ -104,11 +104,13 @@ def card(f, cls: str) -> str:
 
 def section(s, lead_film: bool) -> str:
     cards = []
+    n = len(s["films"])
+    odd = (n - lead_film) % 2 == 1  # 除主打外是单数，两列会空半行
     for i, f in enumerate(s["films"]):
         if lead_film and i == 0:
             cls = " lead"           # 主打，通栏
-        elif len(s["films"]) == 1:
-            cls = " wide"           # 这一段只有一条：宽屏左片右字
+        elif odd and i == n - 1:
+            cls = " wide"           # 落单的最后一条：宽屏左片右字
         else:
             cls = ""
         cards.append(card(f, cls))
