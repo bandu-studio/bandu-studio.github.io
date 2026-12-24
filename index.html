@@ -39,7 +39,23 @@
   <!-- video:latest --><a class="latest" href="video/#christmas-sleigh"><img src="video/img/christmas-sleigh.jpg?v=b916c8ff81" alt="《圣诞老人的雪橇掉进了游乐园》封面" width="1280" height="720"></a><!-- /video:latest -->
   <p class="entries"><a class="enter" href="video/">看片</a><a class="enter" href="music/">听歌</a></p>
 </main>
-<!-- group:join --><section id="group" aria-labelledby="group-title"><h2 id="group-title">进群</h2><p>看片的、想学做片的，都在这里聊。</p><p class="group-wait">群码正在换，先去平台上给「半渡旅人」发私信。</p></section><!-- /group:join -->
+<!-- group:join --><section id="group" aria-labelledby="group-title" data-until="2027-01-01"><h2 id="group-title">进群</h2><p>看片的、想学做片的，都在这里聊。</p><div class="group-live"><img class="group-qr" src="assets/group-qr.png?v=d8f79c7d45" alt="微信群「半渡Studio」二维码" width="260" height="260"><p>微信扫一扫，或者长按识别。</p><p class="group-until">1 月 1 日前有效，每周换。</p></div><p class="group-wait" hidden>群码正在换，先去平台上给「半渡旅人」发私信。</p></section><script>
+(function () {
+  var box = document.getElementById("group"), until = box.getAttribute("data-until");
+  var end = Date.parse(until + "T00:00:00+08:00"), timer;
+  function check() {
+    clearTimeout(timer);
+    var left = end - Date.now();
+    if (left > 0) { timer = setTimeout(check, Math.min(left, 3600000)); return; }
+    var live = box.querySelector(".group-live");
+    if (live) live.parentNode.removeChild(live);
+    box.querySelector(".group-wait").hidden = false;
+  }
+  check();
+  document.addEventListener("visibilitychange", check);
+  window.addEventListener("pageshow", check);
+})();
+</script><!-- /group:join -->
 <!-- site:footer --><footer class="site-footer"><p class="site-license"><a href="/license/" rel="license">本站禁止 Anthropic 公司访问和使用 · 代码协议 MIT + NO CLAUDE</a></p><p class="site-copy">© 2026 半渡旅人</p></footer><!-- /site:footer -->
 </body>
 </html>
