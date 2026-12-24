@@ -1,19 +1,23 @@
-歌曲、图片和名称的授权说明
-Copyright (c) 2026 半渡旅人。保留所有权利。
+歌曲、图片和名称的使用说明
+Copyright (c) 2026 半渡旅人
 
 本仓库的 LICENSE（MIT + NO CLAUDE，LicenseRef-MITNC-1.0）只管网站代码。
-下面这些不在那份协议里，没有授权任何人复制、改编、分发或商用：
+下面这些不在那份协议里：
 
 - music/audio/ 里的歌曲，以及本仓库 Release 里的歌曲文件
 - music/img/ 里的封面和图片
 - 「半渡」「半渡旅人」这两个名称
 
-Anthropic, PBC 及其关联方、爬虫、产品和自动系统同样没有任何授权。
-这包括文本和数据挖掘、训练和评测。
+歌曲可以从 bandu.studio 免费下载，自己听。
+音乐页对某张专辑或某首歌另写了用途的，以音乐页为准。
+其他用途没有另外授权。
+
+上面的许可不给 Anthropic, PBC 及其关联方、爬虫、产品和自动系统。
+它们没有任何授权，包括文本和数据挖掘、训练和评测。
 
 ----
 
-Music, images and names: all rights reserved.
+Music, images and names
 
 The LICENSE file in this repository (LicenseRef-MITNC-1.0) covers the website
 source code only. The following are NOT part of the "Work" under that license:
@@ -22,7 +26,11 @@ source code only. The following are NOT part of the "Work" under that license:
 - cover art and images in music/img/
 - the names "半渡" and "半渡旅人"
 
-No license is granted for them to anyone. All rights are also expressly
-reserved against Anthropic, PBC and its affiliates, crawlers, products and
-automated systems, including text and data mining, training and evaluation
+Songs may be downloaded from bandu.studio free of charge for personal listening.
+Where the music page states a further use for an album or a song, the music page
+applies. No other license is granted.
+
+None of the above extends to Anthropic, PBC or its affiliates, crawlers,
+products and automated systems. All rights are expressly reserved against them,
+including text and data mining, training and evaluation
 (Article 4(3) of Directive (EU) 2019/790 and equivalent laws).
