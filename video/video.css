@@ -35,6 +35,10 @@ h1 { margin: 24px 0 0; font-size: 28px; line-height: 1.3; letter-spacing: .3em; 
 .film.lead .sub { justify-content: flex-start; font-size: 16px; }
 .film.lead .fbody { padding-top: 18px; }
 
+.ask { margin: 64px 0 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.ask a { display: block; padding: 24px 0; text-align: center; font-size: 18px; text-decoration: none; }
+.ask a:hover { text-decoration: underline; }
+
 @media (min-width: 721px) {
   .film.wide { display: grid; grid-template-columns: 3fr 2fr; gap: 28px; align-items: start; }
   .film.wide .fbody { padding-top: 0; }

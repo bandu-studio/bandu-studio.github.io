@@ -190,6 +190,7 @@ PAGE_TMPL = """<!doctype html>
 <main class="wrap">
 <h1>视频</h1>
 {nav}{sections}
+<p class="ask"><a href="/contact/">想做一条这样的片？找我聊。</a></p>
 </main>
 <!-- site:footer --><!-- /site:footer -->
 <script>

@@ -1,0 +1,31 @@
+{
+  "说明": "「找我聊」页的正本。改完跑 python3 tools/build_contact.py build，再跑 check。这一页不写价钱，不放微信号和二维码，不写做片用的工具和模型名。cards 里 film 是视频页上那条片的英文名，封面用 video/img/ 里的同名图。没有 film 的卡片放录屏。",
+  "title": "找我聊",
+  "lead": "想做片，想把 AI 用进自己的活，或者在做少儿 AI 教育，都可以来聊。",
+  "cards_title": "看看做过的",
+  "cards": [
+    {"title": "成批出的系列片", "text": "地铁系列，一条流水线做了 24 座城。", "film": "metro-shenyang", "alt": "《沈阳地铁》封面"},
+    {"title": "有自己角色的故事", "text": "春卷，一个怕冷的 AI。它的每一集都是同一张脸。", "film": "christmas-sleigh", "alt": "《圣诞老人的雪橇掉进了游乐园》封面"},
+    {"title": "把复杂的事讲明白", "text": "76 年的中国铁路，讲成一条片。", "film": "china-railway", "alt": "《中国铁路》封面"},
+    {"title": "自己做的工作台", "text": "每条片走到哪一步，一眼看得见。", "video": "workbench", "alt": "工作台录屏：一条片的制作步骤"}
+  ],
+  "topics_title": "能聊什么",
+  "topics": [
+    {"name": "先聊一次", "text": "说说你想做什么。我告诉你值不值得做，从哪里开始。"},
+    {"name": "做一条片", "text": "1 到 3 分钟。剧本、画面、配乐、配音都做完。"},
+    {"name": "搭一条流水线", "text": "要长期、成批出片，就照你的业务搭一条，再教会你用。"},
+    {"name": "少儿 AI 教育", "text": "你在做这方面的课或内容，也来聊，看看能一起做点什么。"}
+  ],
+  "find_title": "在哪找我",
+  "find_lead": "四个平台都叫「半渡旅人」，发私信给我。",
+  "accounts": [
+    {"id": "douyin", "name": "抖音号", "number": "39458220371"},
+    {"id": "xiaohongshu", "name": "小红书号", "number": "3895577816"},
+    {"id": "bilibili", "name": "B 站", "url": "https://space.bilibili.com/3464891", "text": "space.bilibili.com/3464891"},
+    {"id": "channels", "name": "视频号", "plain": "搜「半渡旅人」"}
+  ],
+  "tips": [
+    "来的时候先说三件事：给谁看，大概多长，什么时候要。有喜欢的参考片，也发一条。",
+    "我不是随时在线，可能要等一天。"
+  ]
+}

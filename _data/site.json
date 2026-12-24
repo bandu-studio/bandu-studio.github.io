@@ -13,6 +13,10 @@
     {
       "title": "音乐",
       "href": "/music/"
+    },
+    {
+      "title": "找我聊",
+      "href": "/contact/"
     }
   ],
   "goatcounter": "https://bandu.goatcounter.com/count",

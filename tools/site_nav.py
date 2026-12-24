@@ -28,6 +28,7 @@ PAGES = {
     ROOT / "index.html": "/",
     ROOT / "video" / "index.html": "/video/",
     ROOT / "music" / "index.html": "/music/",
+    ROOT / "contact" / "index.html": "/contact/",
     ROOT / "license" / "index.html": LICENSE_URL,
 }
 

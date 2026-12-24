@@ -30,6 +30,12 @@
     once('play-music:' + e.detail.id, e.detail.title);
   });
 
+  // 找我聊页：复制账号成功后由 contact.js 发事件过来
+  var accounts = { douyin: '抖音号', xiaohongshu: '小红书号' };
+  document.addEventListener('bandu:copied', function (e) {
+    if (accounts[e.detail.id]) send('copy-' + e.detail.id, '复制' + accounts[e.detail.id]);
+  });
+
   function musicTitle(id) {
     try {
       var list = JSON.parse(document.getElementById('music-data').textContent).tracks;
@@ -42,6 +48,7 @@
     if (e.type === 'auxclick' && e.button !== 1) return;   // 中键算打开，右键不算
     var a = e.target.closest && e.target.closest('a');
     if (!a) return;
+    if (a.getAttribute('data-contact') === 'bilibili') { send('to-bilibili:contact', '找我聊页点 B 站'); return; }
     var film = a.closest('article.film');
     if (film) {
       if (a.classList.contains('dl')) send('download-video:' + film.id, filmTitle(film));

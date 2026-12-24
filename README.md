@@ -13,6 +13,15 @@ python3 tools/build_video.py build
 python3 tools/build_video.py check --films <片子目录>
 ```
 
+## 找我聊页
+
+内容在 `contact/data/contact.json`。录屏在 `contact/media/`。
+
+```sh
+python3 tools/build_contact.py build
+python3 tools/build_contact.py check
+```
+
 ## 统计
 
 用 GoatCounter 托管版。收数地址填在 `_data/site.json` 的 `goatcounter`，空着时页面没有统计脚本。
