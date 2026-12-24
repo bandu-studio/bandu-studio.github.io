@@ -32,6 +32,7 @@
 
   // 找我聊页：复制账号成功后由 contact.js 发事件过来
   var accounts = { douyin: '抖音号', xiaohongshu: '小红书号' };
+  var platforms = { douyin: '抖音', xiaohongshu: '小红书', bilibili: ' B 站' };
   document.addEventListener('bandu:copied', function (e) {
     if (accounts[e.detail.id]) send('copy-' + e.detail.id, '复制' + accounts[e.detail.id]);
   });
@@ -48,7 +49,8 @@
     if (e.type === 'auxclick' && e.button !== 1) return;   // 中键算打开，右键不算
     var a = e.target.closest && e.target.closest('a');
     if (!a) return;
-    if (a.getAttribute('data-contact') === 'bilibili') { send('to-bilibili:contact', '找我聊页点 B 站'); return; }
+    var to = a.getAttribute('data-contact');   // 找我聊页的主页链接
+    if (platforms[to]) { send('to-' + to + ':contact', '找我聊页点' + platforms[to]); return; }
     var film = a.closest('article.film');
     if (film) {
       if (a.classList.contains('dl')) send('download-video:' + film.id, filmTitle(film));

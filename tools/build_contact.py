@@ -85,7 +85,9 @@ def account(a) -> str:
     name = f'<span class="name">{esc(a["name"])}</span>'
     if a.get("number"):
         i = esc(a["id"])
-        return (f'<li>{name}<span class="value number" id="n-{i}">{esc(a["number"])}</span>'
+        # 号码本身就是主页链接。复制按钮读链接里的文字，拿到的还是号码
+        return (f'<li>{name}<a class="value" id="n-{i}" href="{esc(a["url"])}" rel="noopener" '
+                f'data-contact="{i}">{esc(a["number"])}</a>'
                 f'<button class="copy" type="button" data-copy="n-{i}" data-id="{i}" '
                 f'aria-label="复制{esc(a["name"])}" aria-live="polite" hidden>复制</button></li>')
     if a.get("url"):
@@ -214,6 +216,9 @@ def check(data, site) -> list[str]:
             m = pat.search(visible)
             if m:
                 bad.append(f"找我聊页出现了{label}：{m[0]}")
+    for a in data["accounts"]:
+        if a.get("number") and not a.get("url", "").startswith("https://"):
+            bad.append(f"{a['name']} 缺 https 开头的主页链接")
     return bad + site_mod.stats_problems(site)
 
 

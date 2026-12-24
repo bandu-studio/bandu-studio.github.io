@@ -60,14 +60,15 @@ def jumpbar_html(label: str, items, unit: str, bottom_last: bool = False) -> str
     return f'<nav class="jumpbar" aria-label="{esc(label)}"{extra}><ul>{lis}</ul></nav>'
 
 
-def jumpbar_problems(page: str, items, unit: str, section_class: str, entry: str) -> list[str]:
+def jumpbar_problems(page: str, items, unit: str, section_class: str, entry) -> list[str]:
     """直接读页面文件核跳转条：按钮和段落一一对上、顺序一致，条数和段里实际的条目、和数据都一致。
-    entry 是段里一条内容开头的那串字。"""
+    entry 是段里一条内容开头的那串字，几种写法就给几串。"""
     nav = re.search(r'<nav class="jumpbar"[^>]*>.*?</nav>', page, re.S)
     if not nav:
         return ["页面里没有分区跳转条"]
     chips = re.findall(rf'<a href="#([^"]+)">[^<]*<small>(\d+) {unit}</small></a>', nav[0])
-    secs = [(m[1], m[2].count(entry)) for m in
+    entries = (entry,) if isinstance(entry, str) else entry
+    secs = [(m[1], sum(m[2].count(e) for e in entries)) for m in
             re.finditer(rf'<section class="{section_class}" id="([^"]+)"(.*?)</section>', page, re.S)]
     want = [i for i, _t, _n in items]
     bad = []

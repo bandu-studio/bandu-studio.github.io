@@ -9,7 +9,7 @@ Copyright (c) 2026 半渡旅人
 - bandu.studio/films/ 下的片子
 - 「半渡」「半渡旅人」这两个名称
 
-歌曲可以从 bandu.studio 免费下载，自己听。
+歌曲可以从 bandu.studio 免费下载，自己听。翻唱除外，只在网页上听。
 片子可以从 bandu.studio 免费下载，自己看。其他用途没有另外授权。
 音乐页对某张专辑或某首歌另写了用途的，以音乐页为准。
 其他用途没有另外授权。
@@ -29,7 +29,8 @@ source code only. The following are NOT part of the "Work" under that license:
 - films served under bandu.studio/films/
 - the names "半渡" and "半渡旅人"
 
-Songs may be downloaded from bandu.studio free of charge for personal listening.
+Songs may be downloaded from bandu.studio free of charge for personal listening,
+except cover versions, which are for listening on the page only.
 Films may be downloaded from bandu.studio free of charge for personal viewing.
 No other license is granted for the films.
 Where the music page states a further use for an album or a song, the music page

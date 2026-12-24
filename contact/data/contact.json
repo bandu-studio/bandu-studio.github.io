@@ -19,8 +19,8 @@
   "find_title": "在哪找我",
   "find_lead": "四个平台都叫「半渡旅人」，发私信给我。",
   "accounts": [
-    {"id": "douyin", "name": "抖音号", "number": "39458220371"},
-    {"id": "xiaohongshu", "name": "小红书号", "number": "3895577816"},
+    {"id": "douyin", "name": "抖音号", "number": "39458220371", "url": "https://www.douyin.com/user/MS4wLjABAAAAnlRKebPJjNYM_CUMD1qgXNjweRIiscgyiDF2omonHDUMLMhU8uHUikbYlmRgGegU"},
+    {"id": "xiaohongshu", "name": "小红书号", "number": "3895577816", "url": "https://www.xiaohongshu.com/user/profile/62c50d33000000001902a29f"},
     {"id": "bilibili", "name": "B 站", "url": "https://space.bilibili.com/3464891", "text": "space.bilibili.com/3464891"},
     {"id": "channels", "name": "视频号", "plain": "搜「半渡旅人」"}
   ],

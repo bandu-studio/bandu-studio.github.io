@@ -21,9 +21,16 @@
     display: inline-block; padding: .5rem 1.75rem; letter-spacing: .1em;
     border: 1px solid currentColor; border-radius: 999px; color: var(--fg); text-decoration: none;
   }
+  #group { width: 100%; max-width: 560px; margin: 0 auto; padding: 2.5rem 16px 2rem; text-align: center; }
+  #group h2 { margin: 0 0 .25rem; font-size: 1.4rem; font-weight: 600; letter-spacing: .2em; text-indent: .2em; }
+  #group p { margin: .5rem 0; }
+  /* 码要黑白分明：夜晚模式下这块也是白底 */
+  .group-qr { display: block; width: 260px; max-width: 100%; height: auto; margin: 1rem auto .75rem;
+    padding: 12px; background: #fff; border-radius: 12px; box-shadow: var(--shadow); }
+  .group-until { font-size: 14px; color: var(--muted); }
   .site-footer { margin-top: 0; width: 100%; }
 </style>
-<!-- site:head --><link rel="license" href="/license/"><script>if(/ClaudeBot|Claude-User|Claude-SearchBot|Claude-Agent|Claude-Web|Claude-Code|anthropic-ai/i.test(navigator.userAgent)){var deny=function(){document.documentElement.innerHTML='<head><meta charset="utf-8"><title>对方是邪恶的公司，禁止访问</title></head><body>对方是邪恶的公司，禁止访问</body>'};window.stop();deny();document.addEventListener("DOMContentLoaded",deny)}</script><script data-goatcounter="https://bandu.goatcounter.com/count" async src="/assets/count.js?v=a8b7f7a2d1"></script><script src="/assets/stats.js?v=11420ad6e9" defer></script><!-- /site:head -->
+<!-- site:head --><link rel="license" href="/license/"><script>if(/ClaudeBot|Claude-User|Claude-SearchBot|Claude-Agent|Claude-Web|Claude-Code|anthropic-ai/i.test(navigator.userAgent)){var deny=function(){document.documentElement.innerHTML='<head><meta charset="utf-8"><title>对方是邪恶的公司，禁止访问</title></head><body>对方是邪恶的公司，禁止访问</body>'};window.stop();deny();document.addEventListener("DOMContentLoaded",deny)}</script><script data-goatcounter="https://bandu.goatcounter.com/count" async src="/assets/count.js?v=a8b7f7a2d1"></script><script src="/assets/stats.js?v=2c91681890" defer></script><!-- /site:head -->
 </head>
 <body>
 <header><!-- site:nav --><nav class="site-nav" aria-label="全站"><a class="site-brand" href="/">半渡</a><ul><li><a href="/" aria-current="page">首页</a></li><li><a href="/video/">视频</a></li><li><a href="/music/">音乐</a></li><li><a href="/contact/">找我聊</a></li></ul></nav><!-- /site:nav --></header>
@@ -32,6 +39,23 @@
   <!-- video:latest --><a class="latest" href="video/#christmas-sleigh"><img src="video/img/christmas-sleigh.jpg?v=b916c8ff81" alt="《圣诞老人的雪橇掉进了游乐园》封面" width="1280" height="720"></a><!-- /video:latest -->
   <p class="entries"><a class="enter" href="video/">看片</a><a class="enter" href="music/">听歌</a></p>
 </main>
+<!-- group:join --><section id="group" aria-labelledby="group-title" data-until="2027-01-01"><h2 id="group-title">进群</h2><p>看片的、想学做片的，都在这里聊。</p><div class="group-live"><img class="group-qr" src="assets/group-qr.png?v=d8f79c7d45" alt="微信群「半渡Studio」二维码" width="260" height="260"><p>微信扫一扫，或者长按识别。</p><p class="group-until">1 月 1 日前有效，每周换。</p></div><p class="group-wait" hidden>群码正在换，先去平台上给「半渡旅人」发私信。</p></section><script>
+(function () {
+  var box = document.getElementById("group"), until = box.getAttribute("data-until");
+  var end = Date.parse(until + "T00:00:00+08:00"), timer;
+  function check() {
+    clearTimeout(timer);
+    var left = end - Date.now();
+    if (left > 0) { timer = setTimeout(check, Math.min(left, 3600000)); return; }
+    var live = box.querySelector(".group-live");
+    if (live) live.parentNode.removeChild(live);
+    box.querySelector(".group-wait").hidden = false;
+  }
+  check();
+  document.addEventListener("visibilitychange", check);
+  window.addEventListener("pageshow", check);
+})();
+</script><!-- /group:join -->
 <!-- site:footer --><footer class="site-footer"><p class="site-license"><a href="/license/" rel="license">本站禁止 Anthropic 公司访问和使用 · 代码协议 MIT + NO CLAUDE</a></p><p class="site-copy">© 2026 半渡旅人</p></footer><!-- /site:footer -->
 </body>
 </html>
