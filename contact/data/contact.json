@@ -1,11 +1,11 @@
 {
-  "说明": "「找我聊」页的正本。改完跑 python3 tools/build_contact.py build，再跑 check。这一页不写价钱，不放微信号和二维码，不写做片用的工具和模型名。cards 里 film 是视频页上那条片的英文名，封面用 video/img/ 里的同名图。没有 film 的卡片放录屏。",
+  "说明": "「找我聊」页的正本。改完跑 python3 tools/build_contact.py build，再跑 check。这一页不写价钱，不放微信号和二维码，不写做片用的工具和模型名。cards 里 film 是视频页上那条片的英文名，封面用 video/img/ 里的同名图。没有 film 的卡片放录屏，占一整行，读 contact/media/<video>-wide 和 -narrow 两份。",
   "title": "找我聊",
   "lead": "想做片，想把 AI 用进自己的活，或者在做少儿 AI 教育，都可以来聊。",
   "cards_title": "看看做过的",
   "cards": [
     {"title": "成批出的系列片", "text": "地铁系列，一条流水线做了 24 座城。", "film": "metro-shenyang", "alt": "《沈阳地铁》封面"},
-    {"title": "有自己角色的故事", "text": "春卷，一个怕冷的 AI。它的每一集都是同一张脸。", "film": "christmas-sleigh", "alt": "《圣诞老人的雪橇掉进了游乐园》封面"},
+    {"title": "有自己角色的故事", "text": "春卷，一个怕冷的 AI。换了故事，还是它。", "film": "christmas-sleigh", "alt": "《圣诞老人的雪橇掉进了游乐园》封面"},
     {"title": "把复杂的事讲明白", "text": "76 年的中国铁路，讲成一条片。", "film": "china-railway", "alt": "《中国铁路》封面"},
     {"title": "自己做的工作台", "text": "每条片走到哪一步，一眼看得见。", "video": "workbench", "alt": "工作台录屏：一条片的制作步骤"}
   ],

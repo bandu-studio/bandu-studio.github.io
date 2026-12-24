@@ -1,27 +1,41 @@
-// 「找我聊」页：录屏进了视野才播，账号的复制按钮。没有脚本时录屏停在封面图，账号照样能长按选中。
+// 「找我聊」页：录屏进了视野播一遍，账号的复制按钮。没有脚本时录屏停在封面图，账号照样能长按选中。
 (function () {
   'use strict';
 
-  // 录屏：静音循环。系统设了「减少动态效果」就只显示封面
-  var video = document.querySelector('video[data-inview]');
+  // 录屏：进了视野播一遍，停在最后一格。整个离开视野再回来才重播。
+  // 系统设了「减少动态效果」、或浏览器不让自动播，就一直是封面图（最后一格）
+  var video = document.querySelector('.bench video');
   if (video && window.IntersectionObserver) {
     var still = window.matchMedia('(prefers-reduced-motion: reduce)');
-    var seen = false;
-    var sync = function () {
-      if (seen && !still.matches) {
-        video.muted = true;
-        var p = video.play();
-        if (p && p.catch) p.catch(function () {});   // 浏览器不让自动播，就停在封面
-      } else {
-        video.pause();
-        if (still.matches && video.currentSrc) video.load();   // 播到一半改了设置，退回封面
-      }
+    var narrow = window.matchMedia(video.getAttribute('data-media'));
+    var shown = false, armed = true;   // shown：露出四成以上；armed：离开过，下次进来要播
+    var play = function () {
+      if (!shown || !armed || still.matches) return;
+      armed = false;
+      var src = video.getAttribute(narrow.matches ? 'data-narrow' : 'data-wide');
+      if (video.getAttribute('src') !== src) video.src = src;
+      else video.currentTime = 0;
+      video.muted = true;
+      var p = video.play();
+      if (p && p.catch) p.catch(function () {});
     };
+    var reset = function () {   // 退回封面图
+      video.pause();
+      video.classList.remove('on');
+      armed = true;
+    };
+    video.addEventListener('playing', function () { video.classList.add('on'); });
     new IntersectionObserver(function (es) {
-      seen = es[es.length - 1].isIntersecting;
-      sync();
-    }, { threshold: .4 }).observe(video);
-    if (still.addEventListener) still.addEventListener('change', sync);
+      var e = es[es.length - 1];
+      shown = e.isIntersecting && e.intersectionRatio >= .4;
+      if (!e.isIntersecting) reset();
+      else play();
+    }, { threshold: [0, .4] }).observe(video.parentNode);
+    var changed = function () { reset(); play(); };
+    if (still.addEventListener) {
+      still.addEventListener('change', changed);
+      narrow.addEventListener('change', changed);
+    }
   }
 
   // 复制账号

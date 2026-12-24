@@ -5,7 +5,7 @@ Copyright (c) 2026 半渡旅人
 下面这些不在那份协议里：
 
 - music/audio/ 里的歌曲，以及本仓库 Release 里的歌曲文件
-- music/img/ 和 video/img/ 里的封面和图片
+- music/img/、video/img/、contact/img/ 和 contact/media/ 里的封面和图片
 - bandu.studio/films/ 下的片子
 - 「半渡」「半渡旅人」这两个名称
 
@@ -25,7 +25,7 @@ The LICENSE file in this repository (LicenseRef-MITNC-1.0) covers the website
 source code only. The following are NOT part of the "Work" under that license:
 
 - songs in music/audio/ and song files attached to this repository's Releases
-- cover art and images in music/img/ and video/img/
+- cover art and images in music/img/, video/img/, contact/img/ and contact/media/
 - films served under bandu.studio/films/
 - the names "半渡" and "半渡旅人"
 

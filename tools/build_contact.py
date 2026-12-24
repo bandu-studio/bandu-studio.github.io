@@ -29,7 +29,7 @@ JS = CONTACT / "contact.js"
 MEDIA = CONTACT / "media"
 SHARE = CONTACT / "img" / "share.jpg"
 
-VIDEO_MAX = 1_500_000
+VIDEO_MAX = 500_000
 # 这一页不许出现：价钱、承接接单一类的字、微信号和二维码
 BANNED = re.compile(r"承接|接单|价钱|价格|报价|收费|\d\s*(?:万)?元|[¥￥]|微信号|加微信|二维码|wxid|weixin")
 
@@ -41,6 +41,23 @@ def load() -> dict:
     return json.loads(DATA.read_text(encoding="utf-8"))
 
 
+NARROW = "(max-width: 720px)"   # 和 contact.css 里单列的断点一致
+BENCH = ("wide", "narrow")       # 录屏出两份：电脑一长条，手机两列三行
+
+
+def media(name: str, kind: str, ext: str) -> Path:
+    return MEDIA / f"{name}-{kind}.{ext}"
+
+
+def phrases(s: str) -> str:
+    """按逗号和句号分成小段，整段不拆开：换行只落在标点后面。"""
+    return "".join(f'<span class="ph">{esc(x)}</span>' for x in re.findall(r"[^，。]+[，。]?", s))
+
+
+def url(p: Path) -> str:
+    return f"media/{p.name}?v={asset_hash(p)}"
+
+
 def card(c) -> str:
     body = f'\n    <h3>{esc(c["title"])}</h3>\n    <p>{esc(c["text"])}</p>\n  '
     if c.get("film"):
@@ -48,14 +65,20 @@ def card(c) -> str:
         return (f'\n  <a class="case" href="/video/#{esc(c["film"])}">\n'
                 f'    <img src="/video/img/{esc(c["film"])}.jpg?v={asset_hash(cover)}" alt="{esc(c["alt"])}" width="1280" height="720">'
                 f'{body}</a>')
-    mp4, jpg = MEDIA / f"{c['video']}.mp4", MEDIA / f"{c['video']}.jpg"
-    w, h = video_mod.jpeg_size(jpg)
-    return (f'\n  <div class="case">\n'
-            f'    <video data-inview muted loop playsinline webkit-playsinline preload="none" '
-            f'poster="media/{esc(c["video"])}.jpg?v={asset_hash(jpg)}" width="{w}" height="{h}" '
-            f'style="aspect-ratio:{w}/{h}" aria-label="{esc(c["alt"])}">\n'
-            f'      <source src="media/{esc(c["video"])}.mp4?v={asset_hash(mp4)}" type="video/mp4">\n'
-            f'    </video>{body}</div>')
+    name = c["video"]
+    size = {k: video_mod.jpeg_size(media(name, k, "jpg")) for k in BENCH}
+    (ww, wh), (nw, nh) = size["wide"], size["narrow"]
+    # 封面走 <picture>，只下当前宽度那一份。视频地址由 contact.js 进了视野才挂上
+    return (f'\n  <div class="case bench">\n'
+            f'    <div class="screen">\n'
+            f'      <picture>\n'
+            f'        <source media="{NARROW}" srcset="{url(media(name, "narrow", "jpg"))}" width="{nw}" height="{nh}">\n'
+            f'        <img src="{url(media(name, "wide", "jpg"))}" alt="{esc(c["alt"])}" width="{ww}" height="{wh}">\n'
+            f'      </picture>\n'
+            f'      <video muted playsinline webkit-playsinline preload="none" aria-hidden="true" '
+            f'data-media="{NARROW}" data-wide="{url(media(name, "wide", "mp4"))}" '
+            f'data-narrow="{url(media(name, "narrow", "mp4"))}"></video>\n'
+            f'    </div>{body}</div>')
 
 
 def account(a) -> str:
@@ -77,13 +100,13 @@ def render(data, site) -> str:
         title=esc(data["title"]), desc=esc(data["lead"]), base=esc(base),
         v_share=asset_hash(SHARE), v_site=asset_hash(video_mod.SITE_CSS),
         v_css=asset_hash(CSS), v_js=asset_hash(JS),
-        lead=esc(data["lead"]), cards_title=esc(data["cards_title"]),
+        lead=phrases(data["lead"]), cards_title=esc(data["cards_title"]),
         cards="".join(card(c) for c in data["cards"]),
         topics_title=esc(data["topics_title"]),
         topics="".join(f'\n    <div><dt>{esc(t["name"])}</dt><dd>{esc(t["text"])}</dd></div>' for t in data["topics"]),
         find_title=esc(data["find_title"]), find_lead=esc(data["find_lead"]),
         accounts="".join("\n    " + account(a) for a in data["accounts"]),
-        tips="".join(f"<p>{esc(t)}</p>" for t in data["tips"]),
+        tips="".join(f"<p>{phrases(t)}</p>" for t in data["tips"]),
     )
     return site_mod.fill(page, site, "/contact/")
 
@@ -159,18 +182,19 @@ def check(data, site) -> list[str]:
             if not (video_mod.IMG / f"{c['film']}.jpg").is_file():
                 bad.append(f"缺封面 video/img/{c['film']}.jpg")
             continue
-        mp4, jpg = MEDIA / f"{c['video']}.mp4", MEDIA / f"{c['video']}.jpg"
-        if not mp4.is_file():
-            bad.append(f"缺录屏 {mp4.relative_to(ROOT)}")
-        else:
-            if mp4.stat().st_size > VIDEO_MAX:
-                bad.append(f"录屏超过 1.5 MB：{mp4.stat().st_size} 字节")
-            if b"soun" in mp4.read_bytes():
-                bad.append("录屏里有声音轨，要静音版")
-        if not jpg.is_file():
-            bad.append(f"缺录屏封面 {jpg.relative_to(ROOT)}")
-        elif jpg.stat().st_size > video_mod.COVER_MAX or not video_mod.jpeg_size(jpg):
-            bad.append(f"录屏封面太大或读不出尺寸：{jpg.relative_to(ROOT)}")
+        for kind in BENCH:
+            mp4, jpg = media(c["video"], kind, "mp4"), media(c["video"], kind, "jpg")
+            if not mp4.is_file():
+                bad.append(f"缺录屏 {mp4.relative_to(ROOT)}")
+            else:
+                if mp4.stat().st_size > VIDEO_MAX:
+                    bad.append(f"录屏超过 0.5 MB：{mp4.name} {mp4.stat().st_size} 字节")
+                if b"soun" in mp4.read_bytes():
+                    bad.append(f"录屏里有声音轨，要静音版：{mp4.name}")
+            if not jpg.is_file():
+                bad.append(f"缺录屏封面 {jpg.relative_to(ROOT)}")
+            elif jpg.stat().st_size > video_mod.COVER_MAX or not video_mod.jpeg_size(jpg):
+                bad.append(f"录屏封面太大或读不出尺寸：{jpg.relative_to(ROOT)}")
     if not SHARE.is_file():
         bad.append("缺分享图 contact/img/share.jpg")
     elif video_mod.jpeg_size(SHARE) != video_mod.SHARE_SIZE or SHARE.stat().st_size > video_mod.COVER_MAX:

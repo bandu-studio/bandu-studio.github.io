@@ -15,7 +15,7 @@ python3 tools/build_video.py check --films <片子目录>
 
 ## 找我聊页
 
-内容在 `contact/data/contact.json`。录屏在 `contact/media/`。
+内容在 `contact/data/contact.json`。录屏在 `contact/media/`，电脑和手机各一份。
 
 ```sh
 python3 tools/build_contact.py build

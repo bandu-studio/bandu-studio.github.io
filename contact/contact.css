@@ -1,19 +1,26 @@
 /* 「找我聊」页自己的样式。颜色变量在 /assets/site.css。 */
 .wrap { max-width: 960px; margin: 0 auto; padding: 0 16px; }
 h1 { margin: 24px 0 0; font-size: 28px; line-height: 1.3; letter-spacing: .3em; }
-.lead { margin: 16px 0 0; max-width: 34rem; font-size: 18px; color: var(--muted); text-wrap: balance; }
+.lead { margin: 16px 0 0; font-size: 18px; color: var(--muted); }
+.ph { display: inline-block; }
 
 .part { margin-top: 64px; }
 .part h2 { margin: 0 0 24px; font-size: 22px; letter-spacing: .12em; }
 
-.cases { display: grid; grid-template-columns: 1fr 1fr; gap: 48px 24px; }
+.cases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 48px 24px; }
 .case { min-width: 0; color: var(--fg); text-decoration: none; }
-.case img, .case video {
+.case img {
   display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover;
   background: var(--chip); border-radius: 12px; box-shadow: var(--shadow);
 }
 .case h3 { margin: 16px 0 0; font-size: 19px; line-height: 1.45; }
 .case p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+.bench { grid-column: 1 / -1; }
+.screen { position: relative; border-radius: 12px; overflow: hidden; background: #0a0b0f; box-shadow: var(--shadow); }
+.screen picture { display: block; }
+.case .screen img { aspect-ratio: auto; border-radius: 0; box-shadow: none; background: none; }
+.screen video { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
+.screen video.on { visibility: visible; }
 a.case:hover h3 { color: var(--accent); }
 a.case:focus-visible { border-radius: 12px; outline-offset: 6px; }
 
@@ -41,8 +48,8 @@ a.case:focus-visible { border-radius: 12px; outline-offset: 6px; }
 }
 .copy:hover { border-color: var(--accent); }
 .copy[hidden] { display: none; }
-.tips { margin-top: 24px; max-width: 36rem; }
-.tips p { margin: 0 0 8px; text-wrap: pretty; }
+.tips { margin-top: 24px; }
+.tips p { margin: 0 0 8px; }
 
 @media (max-width: 720px) {
   h1 { margin-top: 12px; font-size: 24px; }
