@@ -17,7 +17,7 @@
     {"name": "少儿 AI 教育", "text": "你在做这方面的课或内容，也来聊，看看能一起做点什么。"}
   ],
   "chat": {
-    "enabled": false,
+    "enabled": true,
     "api": "https://chat.chunjuan.art",
     "start": "开始聊"
   },

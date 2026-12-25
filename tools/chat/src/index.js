@@ -236,7 +236,7 @@ async function mail(env, conversation, text) {
         from: env.MAIL_FROM,
         to: [conversation.email],
         subject: "半渡旅人回了你",
-        text: `这是「半渡旅人」回你的：\n\n${text}\n\n回到页面接着聊：\n${origin(env)}/contact/#c=${conversation.token}\n\n这个链接能看到这次聊天，不要转给别人。\n`,
+        text: `这是「半渡旅人」回你的：\n\n${text}\n\n回到页面接着聊：\n${origin(env)}/contact/#c=${conversation.token}\n\n这个链接能看到这次聊天，不要转给别人。直接回这封信我收不到，点链接接着说。\n`,
       }),
       signal: AbortSignal.timeout(8000),
     });
