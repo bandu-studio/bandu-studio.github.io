@@ -32,7 +32,7 @@
 
   // 找我聊页：复制账号成功后由 contact.js 发事件过来
   var accounts = { douyin: '抖音号', xiaohongshu: '小红书号' };
-  var platforms = { douyin: '抖音', xiaohongshu: '小红书', bilibili: ' B 站' };
+  var platforms = { douyin: '抖音', xiaohongshu: '小红书', bilibili: ' B 站', channels: '视频号' };
   document.addEventListener('bandu:copied', function (e) {
     if (accounts[e.detail.id]) send('copy-' + e.detail.id, '复制' + accounts[e.detail.id]);
   });

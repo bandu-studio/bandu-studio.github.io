@@ -32,8 +32,8 @@ MEDIA = CONTACT / "media"
 SHARE = CONTACT / "img" / "share.jpg"
 
 VIDEO_MAX = 500_000
-# 这一页不许出现：价钱、承接接单一类的字、微信号和二维码
-BANNED = re.compile(r"承接|接单|价钱|价格|报价|收费|\d\s*(?:万)?元|[¥￥]|微信号|加微信|二维码|wxid|weixin")
+# 这一页不许出现：价钱、承接接单一类的字、微信号和二维码。视频号的片子链接除外
+BANNED = re.compile(r"承接|接单|价钱|价格|报价|收费|\d\s*(?:万)?元|[¥￥]|微信号|加微信|二维码|wxid|weixin(?!\.qq\.com/sph/[A-Za-z0-9]+\")")
 
 esc = site_mod.esc
 asset_hash = video_mod.asset_hash

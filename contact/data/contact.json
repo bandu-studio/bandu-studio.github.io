@@ -45,7 +45,7 @@
     {"id": "douyin", "name": "抖音号", "number": "39458220371", "url": "https://www.douyin.com/user/MS4wLjABAAAAnlRKebPJjNYM_CUMD1qgXNjweRIiscgyiDF2omonHDUMLMhU8uHUikbYlmRgGegU"},
     {"id": "xiaohongshu", "name": "小红书号", "number": "3895577816", "url": "https://www.xiaohongshu.com/user/profile/62c50d33000000001902a29f"},
     {"id": "bilibili", "name": "B 站", "url": "https://space.bilibili.com/3464891", "text": "space.bilibili.com/3464891"},
-    {"id": "channels", "name": "视频号", "plain": "搜「半渡旅人」"}
+    {"id": "channels", "name": "视频号", "url": "https://weixin.qq.com/sph/AV1z9ySUKz", "text": "搜「半渡旅人」，或从这条片点头像进主页"}
   ],
   "tips": [
     "来的时候先说三件事：给谁看，大概多长，什么时候要。有喜欢的参考片，也发一条。",
