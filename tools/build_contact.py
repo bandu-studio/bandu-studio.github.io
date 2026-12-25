@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
 import json
 import re
@@ -26,8 +27,7 @@ DATA = CONTACT / "data" / "contact.json"
 PAGE = CONTACT / "index.html"
 CSS = CONTACT / "contact.css"
 JS = CONTACT / "contact.js"
-CHAT_CSS = CONTACT / "chat.css"
-CHAT_JS = CONTACT / "chat.js"
+CHAT_FILES = tuple(ROOT / "assets" / n for n in ("chat.js", "chat.css", "chat-avatar.jpg"))
 MEDIA = CONTACT / "media"
 SHARE = CONTACT / "img" / "share.jpg"
 
@@ -98,43 +98,20 @@ def account(a) -> str:
     return f'<li>{name}<span class="value">{esc(a["plain"])}</span></li>'
 
 
-def chat_section(c) -> str:
-    """网页聊天框。开关没开时什么都不出。整段先藏着，chat.js 跑起来才露面：没有脚本就当没有。"""
+def chat_parts(c) -> tuple[str, str]:
+    """网页聊天小窗：开头那段话下面的按钮，和挂小窗的那一行。开关没开时两样都是空的。
+    按钮先藏着，chat.js 跑起来才露面：没有脚本就当没有。"""
     if not c or not c.get("enabled"):
-        return ""
-    offline = esc(c["offline"])
-    terms = "".join(f"\n        <li>{esc(t)}</li>" for t in c["terms"])
-    return f"""<link rel="stylesheet" href="chat.css?v={asset_hash(CHAT_CSS)}">
-<section class="part chat" id="chat" aria-labelledby="h-chat" data-api="{esc(c["api"])}" hidden>
-  <h2 id="h-chat">{esc(c["title"])}</h2>
-  <p class="chat-lead">{esc(c["lead"])}</p>
-  <p class="chat-offline" role="status" hidden>{offline}</p>
-  <form class="chat-start" novalidate>
-    <input type="email" name="email" placeholder="{esc(c["email_hint"])}" aria-label="邮箱" autocomplete="email" maxlength="254">
-    <label class="chat-agree"><input type="checkbox" name="agree"><span>{esc(c["agree"])}</span></label>
-    <details>
-      <summary>{esc(c["more"])}</summary>
-      <ul>{terms}
-      </ul>
-    </details>
-    <button type="submit">{esc(c["start"])}</button>
-  </form>
-  <div class="chat-room" hidden>
-    <ol class="chat-log" aria-live="polite"></ol>
-    <form class="chat-send">
-      <textarea name="text" rows="3" placeholder="{esc(c["input_hint"])}" aria-label="消息"></textarea>
-      <button type="submit">{esc(c["send"])}</button>
-    </form>
-    <button class="chat-forget" type="button" data-again="{esc(c["forget_again"])}">{esc(c["forget"])}</button>
-  </div>
-  <p class="chat-error" role="alert" hidden></p>
-</section>
-<script src="chat.js?v={asset_hash(CHAT_JS)}" defer></script>
-
-"""
+        return "", ""
+    # 脚本、样式、头像用同一个版本号，改了哪个都换
+    v = hashlib.sha256(b"".join(p.read_bytes() for p in CHAT_FILES)).hexdigest()[:10]
+    button = f'\n<button class="chat-open" type="button" data-chat-open hidden>{esc(c["start"])}</button>'
+    mount = f'<script src="/assets/chat.js?v={v}" data-api="{esc(c["api"])}" defer></script>\n'
+    return button, mount
 
 
 def render(data, site) -> str:
+    chat_button, chat_mount = chat_parts(data.get("chat"))
     base = site["url"].rstrip("/") + "/contact/"
     page = PAGE_TMPL.format(
         title=esc(data["title"]), desc=esc(data["lead"]), base=esc(base),
@@ -147,7 +124,7 @@ def render(data, site) -> str:
         find_title=esc(data["find_title"]), find_lead=esc(data["find_lead"]),
         accounts="".join("\n    " + account(a) for a in data["accounts"]),
         tips="".join(f"<p>{phrases(t)}</p>" for t in data["tips"]),
-        chat=chat_section(data.get("chat")),
+        chat_button=chat_button, chat_mount=chat_mount,
     )
     return site_mod.fill(page, site, "/contact/")
 
@@ -184,7 +161,7 @@ PAGE_TMPL = """<!doctype html>
 <header><!-- site:nav --><!-- /site:nav --></header>
 <main class="wrap">
 <h1>{title}</h1>
-<p class="lead">{lead}</p>
+<p class="lead">{lead}</p>{chat_button}
 
 <section class="part" aria-labelledby="h-cases">
   <h2 id="h-cases">{cards_title}</h2>
@@ -198,7 +175,7 @@ PAGE_TMPL = """<!doctype html>
   </dl>
 </section>
 
-{chat}<section class="part" aria-labelledby="h-find">
+<section class="part" aria-labelledby="h-find">
   <h2 id="h-find">{find_title}</h2>
   <p class="find-lead">{find_lead}</p>
   <ul class="accounts">{accounts}
@@ -208,7 +185,7 @@ PAGE_TMPL = """<!doctype html>
 </main>
 <!-- site:footer --><!-- /site:footer -->
 <script src="contact.js?v={v_js}" defer></script>
-</body>
+{chat_mount}</body>
 </html>
 """
 

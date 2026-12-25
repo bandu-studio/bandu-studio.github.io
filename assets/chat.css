@@ -1,0 +1,127 @@
+/* 网页聊天小窗，和 chat.js 配套。颜色用 /assets/site.css 里的变量，白天夜晚跟着系统走。 */
+:root { --chat-dot: #d9482b; }   /* 有新回话的红点。全站变量里没有红色 */
+
+.bchat-launcher [hidden], .bchat-panel [hidden],
+.bchat-launcher[hidden], .bchat-panel[hidden], .chat-open[hidden] { display: none !important; }
+
+.bchat-launcher, .bchat-panel button, .chat-open { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+/* 页面里的「开始聊」 */
+.chat-open {
+  display: inline-block; margin: 20px 0 0; padding: 10px 28px; font-size: 16px; line-height: 1.4;
+  color: var(--accent-fg); background: var(--accent); border: 1px solid var(--accent); border-radius: 999px;
+}
+
+/* 圆钮会压住页尾最后几行，页尾往下多留一截 */
+.site-footer { padding-bottom: 96px; }
+
+.bchat-launcher {
+  position: fixed; z-index: 2147483000; right: 16px; bottom: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--accent-fg); background: var(--accent); box-shadow: var(--shadow);
+  transition: transform .15s ease;
+}
+.bchat-launcher:hover { transform: scale(1.05); }
+.bchat-launcher svg { width: 28px; height: 28px; }
+.bchat-dot {
+  position: absolute; top: 2px; right: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--chat-dot); border: 2px solid var(--bg);
+}
+
+.bchat-panel {
+  position: fixed; z-index: 2147483001; right: 20px; bottom: 20px;
+  width: 380px; height: 620px; max-width: calc(100vw - 40px); max-height: calc(100vh - 40px);
+  display: flex; flex-direction: column; overflow: hidden;
+  color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow);
+  text-align: left; animation: bchat-in .18s ease-out;
+}
+.bchat-panel:focus { outline: none; }
+@keyframes bchat-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+.bchat-head {
+  flex: none; display: flex; align-items: center; padding: 12px 8px 12px 16px;
+  background: var(--card); border-bottom: 1px solid var(--line);
+}
+.bchat-face { flex: none; width: 40px; height: 40px; border-radius: 50%; }
+.bchat-title { flex: 1; min-width: 0; margin-left: 12px; display: flex; flex-direction: column; line-height: 1.35; }
+.bchat-title strong { font-size: 16px; }
+.bchat-title span { font-size: 12px; color: var(--muted); }
+.bchat-close {
+  flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; color: var(--muted); background: transparent;
+}
+.bchat-close:hover { color: var(--fg); background: var(--chip); }
+
+.bchat-banner {
+  flex: none; margin: 0; padding: 10px 16px; font-size: 14px; line-height: 1.55;
+  background: var(--chip); border-bottom: 1px solid var(--line);
+}
+
+.bchat-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.bchat-log { padding: 16px 14px 4px; }
+.bchat-row { position: relative; display: flex; align-items: flex-end; margin-bottom: 12px; }
+.bchat-guest { justify-content: flex-end; }
+.bchat-mini { flex: none; width: 28px; height: 28px; border-radius: 50%; margin-right: 8px; }
+.bchat-col { display: flex; flex-direction: column; align-items: flex-start; max-width: 80%; min-width: 0; }
+.bchat-guest .bchat-col { align-items: flex-end; }
+.bchat-us .bchat-col { margin-left: 36px; }
+.bchat-col small { margin: 0 0 2px 4px; font-size: 12px; color: var(--muted); }
+.bchat-col p {
+  margin: 0; max-width: 100%; padding: 8px 12px; font-size: 15px; line-height: 1.6;
+  white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word;
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px 16px 16px 4px;
+}
+.bchat-guest p {
+  color: var(--accent-fg); background: var(--accent); border-color: var(--accent); border-radius: 16px 16px 4px 16px;
+}
+.bchat-pending p { opacity: .75; }
+.bchat-failed { margin-top: 2px; font-size: 13px; color: var(--muted); }
+.bchat-panel .bchat-failed button {
+  margin-left: 4px; padding: 6px 4px; font-size: 13px; color: var(--accent); background: none; border: 0;
+  text-decoration: underline;
+}
+.bchat-time { margin: 4px 0 12px; text-align: center; font-size: 12px; color: var(--muted); }
+.bchat-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.bchat-foot {
+  flex: none; padding: 10px 12px 12px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  background: var(--card); border-top: 1px solid var(--line);
+}
+.bchat-note { margin: 0 4px 8px; font-size: 13px; line-height: 1.5; }
+.bchat-compose, .bchat-mail { display: flex; align-items: flex-end; margin: 0; }
+.bchat-panel textarea, .bchat-panel input {
+  flex: 1; min-width: 0; margin: 0; padding: 9px 14px;
+  /* 小于 16px 时苹果手机点进去会把页面放大 */
+  font: inherit; font-size: 16px; line-height: 24px; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 22px; -webkit-appearance: none; appearance: none;
+}
+/* 焦点只描一圈：全站那圈套在圆角框外面会挤 */
+.bchat-panel textarea:focus, .bchat-panel input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.bchat-panel textarea { height: 44px; resize: none; overflow-y: hidden; }
+.bchat-panel input { height: 44px; }
+.bchat-send, .bchat-mail-send {
+  flex: none; height: 44px; margin-left: 8px; border: 0; color: var(--accent-fg); background: var(--accent);
+}
+.bchat-send { width: 44px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.bchat-send svg { width: 20px; height: 20px; }
+.bchat-mail-send { padding: 0 20px; font-size: 15px; border-radius: 22px; }
+.bchat-panel button:disabled { opacity: .55; cursor: default; }
+
+/* 手机上铺满整屏。高度和位置另由脚本跟着键盘调 */
+@media (max-width: 599.98px) {
+  .bchat-panel {
+    top: 0; right: 0; bottom: auto; left: 0; width: auto; height: 100%; max-width: none; max-height: none;
+    border: 0; border-radius: 0; box-shadow: none;
+  }
+  .bchat-head { padding-top: calc(12px + env(safe-area-inset-top)); }
+  body.bchat-lock { position: fixed; right: 0; left: 0; overflow: hidden; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bchat-panel { animation: none; }
+  .bchat-launcher { transition: none; }
+  .bchat-launcher:hover { transform: none; }
+}

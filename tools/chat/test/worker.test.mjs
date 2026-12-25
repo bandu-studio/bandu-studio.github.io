@@ -63,7 +63,7 @@ async function start(vars = {}, { wake = 200, resend = 200 } = {}) {
   /** 开一个新会话。每次换来源地址，免得撞上每天 5 次 */
   async function open(email = "guest@example.com", o = {}) {
     n += 1;
-    const r = await call("POST", "/start", { body: { email, agree: true }, ip: `203.0.113.${n % 250}`, ...o });
+    const r = await call("POST", "/start", { body: { email }, ip: `203.0.113.${n % 250}`, ...o });
     assert.equal(r.status, 200, JSON.stringify(r.data));
     return r.data.token;
   }
@@ -88,18 +88,37 @@ describe("给网页用的接口", () => {
   before(async () => (w = await start({ LIMIT_SITE_PER_DAY: "1000" })));
   after(() => w.mf.dispose());
 
-  test("start：没勾同意、邮箱不对、内容读不懂都拒", async () => {
-    for (const body of [{ email: "a@example.com" }, { email: "a@example.com", agree: "true" }, { email: "a@example.com", agree: false }]) {
-      const r = await w.call("POST", "/start", { body });
-      assert.equal(r.status, 400);
-      assert.match(r.data.error, /同意/);
-    }
+  test("start：邮箱不对、内容读不懂都拒", async () => {
     for (const email of ["", "abc", "a@b", "a b@example.com", "a@example.com\nBcc: x@example.com", "<a@example.com>", 5, `${"a".repeat(250)}@example.com`]) {
-      assert.equal((await w.call("POST", "/start", { body: { email, agree: true } })).status, 400, String(email));
+      assert.equal((await w.call("POST", "/start", { body: { email } })).status, 400, String(email));
     }
     for (const raw of ["", "not json", "[1]", "null"]) assert.equal((await w.call("POST", "/start", { raw })).status, 400, raw);
     assert.equal((await w.call("POST", "/start", { raw: "x".repeat(40_000) })).status, 413);
     assert.equal((await w.row("SELECT COUNT(*) AS n FROM conversations")).n, 0);
+  });
+
+  test("start：只要邮箱就能开，不再要同意", async () => {
+    const other = await start();
+    const r = await other.call("POST", "/start", { body: { email: "a@example.com" } });
+    assert.equal(r.status, 200);
+    assert.match(r.data.token, /^[\w-]{43}$/);
+    await other.mf.dispose();
+  });
+
+  test("poll：小窗关着时来取不算在看，回话照样寄邮件", async () => {
+    const other = await start({ RESEND_API_KEY: "re_test", MAIL_FROM: "chat@example.com" });
+    const t = await other.open();
+    const id = await other.idOf(t);
+    const old = Date.now() - 121_000;
+    const polled = async () => (await other.row("SELECT polled_at FROM conversations")).polled_at;
+    await other.db.prepare("UPDATE conversations SET polled_at = ?1").bind(old).run();
+    assert.equal((await other.call("GET", "/poll?after=0&closed=1", { token: t })).status, 200);
+    assert.equal(await polled(), old);
+    assert.equal((await other.admin("POST", "/admin/reply", { body: { conversation: id, text: "回你" } })).data.mail, "发了");
+    await other.poll(t);
+    assert.ok((await polled()) > old, "窗口开着来取才算");
+    assert.equal((await other.admin("POST", "/admin/reply", { body: { conversation: id, text: "又回" } })).data.mail, "不用发");
+    await other.mf.dispose();
   });
 
   test("start：凭证随机，长 256 位", async () => {
@@ -137,7 +156,7 @@ describe("给网页用的接口", () => {
     assert.equal(pre.headers.get("Access-Control-Allow-Origin"), SITE);
     assert.match(pre.headers.get("Access-Control-Allow-Headers"), /Authorization/);
     for (const origin of [null, "https://evil.example.com", "https://bandu.studio.evil.example.com", "http://bandu.studio"]) {
-      const r = await w.call("POST", "/start", { origin, body: { email: "a@example.com", agree: true } });
+      const r = await w.call("POST", "/start", { origin, body: { email: "a@example.com" } });
       assert.equal(r.status, 403, String(origin));
       assert.equal(r.headers.get("Access-Control-Allow-Origin"), null);
       assert.equal((await w.call("OPTIONS", "/send", { origin })).status, 403);
@@ -328,8 +347,8 @@ describe("限量", () => {
     limited(await w.say(await w.open("MANY@example.com"), "删了重来也不行"));
 
     const from = { ip: "192.0.2.9" };
-    for (let i = 0; i < 20; i++) assert.equal((await w.call("POST", "/start", { ...from, body: { email: "x@example.com", agree: true } })).status, 200);
-    limited(await w.call("POST", "/start", { ...from, body: { email: "y@example.com", agree: true } }));
+    for (let i = 0; i < 20; i++) assert.equal((await w.call("POST", "/start", { ...from, body: { email: "x@example.com" } })).status, 200);
+    limited(await w.call("POST", "/start", { ...from, body: { email: "y@example.com" } }));
     await w.mf.dispose();
   });
 
@@ -337,7 +356,7 @@ describe("限量", () => {
     const w = await start({ LIMIT_EMAIL_PER_DAY: "2", LIMIT_SITE_PER_DAY: "3", LIMIT_SOURCE_STARTS_PER_DAY: "1" });
     const from = { ip: "192.0.2.44" };
     await w.open("a@example.com", from);
-    limited(await w.call("POST", "/start", { ...from, body: { email: "a@example.com", agree: true } }));
+    limited(await w.call("POST", "/start", { ...from, body: { email: "a@example.com" } }));
     const a = await w.open("a@example.com");
     const b = await w.open("b@example.com");
     for (const [t, ok] of [[a, true], [a, true], [a, false], [b, true], [b, false]]) {
@@ -553,7 +572,7 @@ describe("叫醒要省着用", () => {
 });
 
 describe("来源记号要用不进库的密钥", () => {
-  const start_ = (w, ip = "192.0.2.77") => w.call("POST", "/start", { ip, body: { email: "a@example.com", agree: true } });
+  const start_ = (w, ip = "192.0.2.77") => w.call("POST", "/start", { ip, body: { email: "a@example.com" } });
 
   for (const [how, HASH] of [["没配", ""], ["太短", "short"]]) {
     test(`HASH_KEY ${how}：拒绝新开会话，日志写明缺它`, async () => {

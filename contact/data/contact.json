@@ -1,5 +1,5 @@
 {
-  "说明": "「找我聊」页的正本。改完跑 python3 tools/build_contact.py build，再跑 check。这一页不写价钱，不放微信号和二维码，不写做片用的工具和模型名。cards 里 film 是视频页上那条片的英文名，封面用 video/img/ 里的同名图。没有 film 的卡片放录屏，占一整行，读 contact/media/<video>-wide 和 -narrow 两份。chat 是网页聊天框，后端在 tools/chat/，enabled 为 false 时页面上没有它。",
+  "说明": "「找我聊」页的正本。改完跑 python3 tools/build_contact.py build，再跑 check。这一页不写价钱，不放微信号和二维码，不写做片用的工具和模型名。cards 里 film 是视频页上那条片的英文名，封面用 video/img/ 里的同名图。没有 film 的卡片放录屏，占一整行，读 contact/media/<video>-wide 和 -narrow 两份。chat 是网页聊天小窗，脚本和样式在 assets/chat.*，后端在 tools/chat/，enabled 为 false 时页面上没有它。",
   "title": "找我聊",
   "lead": "想做片，想把 AI 用进自己的活，或者在做少儿 AI 教育，都可以来聊。",
   "cards_title": "看看做过的",
@@ -19,26 +19,7 @@
   "chat": {
     "enabled": false,
     "api": "https://chat.chunjuan.art",
-    "title": "直接在这里聊",
-    "lead": "留个邮箱，就能和春卷说话。它是个 AI，常见的事当场答，别的我自己看，回到你邮箱。",
-    "email_hint": "你的邮箱，只用来回你",
-    "agree": "我同意把邮箱和聊天内容存在境外的服务器上，并把聊天内容发给 Google 的 AI，帮忙拟回话。",
-    "more": "怎么存、怎么删",
-    "terms": [
-      "谁在收：半渡旅人。有事在这里说，或者去平台上发私信。",
-      "存什么：你填的邮箱，你打的字，我们回你的话。为了防刷，还存一个当天有效的来源记号，认不出你是谁。",
-      "为什么存：只用来回你，不群发。除了下面这几家，不给别人。",
-      "给了谁：Cloudflare 存聊天，Resend 寄邮件，Google 的 AI 帮忙拟回话。发给 Google 的是这次聊的话，你填的邮箱不发。Google 会留着，它的人可能看到，也可能拿去改进产品。这三家都是美国公司。",
-      "存多久：90 天没有来往就删。我们读过的那份在自己的电脑上，最长留 90 天。备份会再晚一些清掉。",
-      "怎么删：点聊天框里的「删掉我的记录」，网页上的当场删。数据库的备份再过 7 天清掉，寄给你的邮件 Resend 那边留 30 天。",
-      "怎么找这三家：Cloudflare 写信到 sar@cloudflare.com，Resend 写信到 support@resend.com，Google 看 policies.google.com/privacy。想让它们删，也可以直接跟我说。"
-    ],
-    "start": "开始聊",
-    "input_hint": "说说你想做什么。请不要发证件和账户的号码。",
-    "send": "发送",
-    "forget": "删掉我的记录",
-    "forget_again": "再点一次就全删了",
-    "offline": "现在连不上，先去平台上给「半渡旅人」发私信。"
+    "start": "开始聊"
   },
   "find_title": "在哪找我",
   "find_lead": "四个平台都叫「半渡旅人」，发私信给我。",

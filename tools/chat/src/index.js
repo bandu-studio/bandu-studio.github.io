@@ -150,8 +150,7 @@ const insert = (env, id, role, text, now, mail = null) =>
 
 const guest = {
   "POST /start": async (request, env) => {
-    const { email, agree } = await body(request);
-    if (agree !== true) throw new Reply(400, "请先勾选同意。");
+    const { email } = await body(request);
     const address = typeof email === "string" ? email.trim().toLowerCase() : "";
     if (address.length > 254 || !/^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\.]{2,}$/.test(address)) {
       throw new Reply(400, "邮箱看着不对，改一下。");
@@ -196,7 +195,9 @@ const guest = {
     const after = number(new URL(request.url).searchParams.get("after"), 0);
     const now = Date.now();
     // 页面五秒来一次，不必每次都写库
-    if (now - conversation.polled_at >= 15_000) {
+    // 小窗关着时也来取（带 closed=1），那不算在看：回话照样寄邮件
+    const watching = new URL(request.url).searchParams.get("closed") !== "1";
+    if (watching && now - conversation.polled_at >= 15_000) {
       await env.DB.prepare("UPDATE conversations SET polled_at = ?2 WHERE id = ?1").bind(conversation.id, now).run();
     }
     const { results } = await env.DB.prepare(

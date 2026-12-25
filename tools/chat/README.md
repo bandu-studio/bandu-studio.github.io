@@ -2,7 +2,14 @@
 
 `Cloudflare Workers` 加 `D1`。网址定为 `https://chat.chunjuan.art`。还没有部署。
 
-页面那一段在 `contact/`，开关是 `contact/data/contact.json` 里的 `chat.enabled`，现在关着。
+页面上是右下角的聊天小窗。脚本、样式和头像是 `assets/chat.*` 和 `assets/chat-avatar.jpg`。
+现在只挂在「找我聊」页。开关是 `contact/data/contact.json` 里的 `chat.enabled`，现在关着。
+
+别的页要挂，加一行。页面里带 `data-chat-open` 的按钮也能打开小窗，先写上 `hidden`。
+
+```html
+<script src="/assets/chat.js?v=版本" data-api="https://chat.chunjuan.art" defer></script>
+```
 
 | 文件 | 管什么 |
 |---|---|
