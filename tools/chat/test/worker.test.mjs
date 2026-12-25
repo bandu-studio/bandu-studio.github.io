@@ -111,7 +111,7 @@ describe("给网页用的接口", () => {
     const other = await start({ RESEND_API_KEY: "re_test", MAIL_FROM: "chat@example.com" });
     const t = await other.open();
     const id = await other.idOf(t);
-    const old = Date.now() - 121_000;
+    const old = Date.now() - 46_000;
     const polled = async () => (await other.row("SELECT polled_at FROM conversations")).polled_at;
     await other.db.prepare("UPDATE conversations SET polled_at = ?1").bind(old).run();
     assert.equal((await other.call("GET", "/poll?after=0&closed=1", { token: t })).status, 200);
@@ -248,11 +248,11 @@ describe("给我们用的接口", () => {
     assert.equal((await w.poll(t)).at(-1).text, "看到了");
   });
 
-  test("两分钟没来取过，回话时寄一封纯文本通知，不带聊天内容", async () => {
+  test("45 秒没来取过，回话时寄一封纯文本通知，不带聊天内容", async () => {
     const t = await w.open("away@example.com");
     await w.say(t, "这是客人说的话");
     const id = await w.idOf(t);
-    await w.db.prepare("UPDATE conversations SET polled_at = ?1 WHERE id = ?2").bind(Date.now() - 121_000, id).run();
+    await w.db.prepare("UPDATE conversations SET polled_at = ?1 WHERE id = ?2").bind(Date.now() - 46_000, id).run();
     const r = await w.admin("POST", "/admin/reply", { body: { conversation: id, text: "<b>回你了</b>" } });
     assert.equal(r.data.mail, "通知了");
     const m = w.seen.mail.at(-1);
@@ -271,7 +271,7 @@ describe("给我们用的接口", () => {
     const id = await w.idOf(t);
     const start = w.seen.mail.length;
     const sent = () => w.seen.mail.slice(start);
-    /** 当作他已经走了两分钟多，之前的事都往前挪五分钟 */
+    /** 当作他已经走了一会儿，之前的事都往前挪五分钟 */
     const leave = async () => {
       await w.db.prepare("UPDATE messages SET created_at = created_at - 300000 WHERE conversation_id = ?1").bind(id).run();
       await w.db.prepare("UPDATE conversations SET polled_at = polled_at - 300000 WHERE id = ?1").bind(id).run();

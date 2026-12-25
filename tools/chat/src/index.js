@@ -7,7 +7,7 @@ import { FALLBACK, FULL, GONE, OOPS, SCRIPTS } from "./replies.js";
 
 const DAY = 86_400_000;
 const KEEP = 90 * DAY;
-const ONLINE = 120_000; // 两分钟内来取过消息，算还在看
+const ONLINE = 45_000; // 45 秒内来取过消息，算还在看。窗口开着每 5 秒取一次，每 15 秒记一次
 const QUIET = 5 * 60_000; // 同一个会话这么久内只叫醒一次
 const BITS = { howto: 1, order: 2, company: 4, kids: 8 };
 const blocked = makeMatcher(blocklist.merged);
