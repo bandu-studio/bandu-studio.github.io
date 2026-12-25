@@ -12,6 +12,8 @@ const LIST = JSON.parse(readFileSync(new URL("../../edge/src/blocklist.json", im
 const SITE = "https://bandu.studio";
 const KEY = "test-admin-key-0123456789abcdef";
 const HASH_KEY = "test-hash-key-0123456789abcdefg";
+const NOTICE = (token) =>
+  `你在半渡问的事，有回话了。\n\n点这里看，也能接着聊：\n${SITE}/contact/#c=${token}\n\n这个链接能看到这次聊天，不要转给别人。这个邮箱只发通知，直接回信我收不到。\n`;
 const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) MicroMessenger/8.0";
 
 async function start(vars = {}, { wake = 200, resend = 200 } = {}) {
@@ -105,7 +107,7 @@ describe("给网页用的接口", () => {
     await other.mf.dispose();
   });
 
-  test("poll：小窗关着时来取不算在看，回话照样寄邮件", async () => {
+  test("poll：小窗关着时来取不算在看，回话照样寄通知", async () => {
     const other = await start({ RESEND_API_KEY: "re_test", MAIL_FROM: "chat@example.com" });
     const t = await other.open();
     const id = await other.idOf(t);
@@ -114,7 +116,7 @@ describe("给网页用的接口", () => {
     await other.db.prepare("UPDATE conversations SET polled_at = ?1").bind(old).run();
     assert.equal((await other.call("GET", "/poll?after=0&closed=1", { token: t })).status, 200);
     assert.equal(await polled(), old);
-    assert.equal((await other.admin("POST", "/admin/reply", { body: { conversation: id, text: "回你" } })).data.mail, "发了");
+    assert.equal((await other.admin("POST", "/admin/reply", { body: { conversation: id, text: "回你" } })).data.mail, "通知了");
     await other.poll(t);
     assert.ok((await polled()) > old, "窗口开着来取才算");
     assert.equal((await other.admin("POST", "/admin/reply", { body: { conversation: id, text: "又回" } })).data.mail, "不用发");
@@ -218,7 +220,7 @@ describe("给我们用的接口", () => {
   after(() => w.mf.dispose());
 
   test("没密钥、密钥错都拒", async () => {
-    for (const [method, path] of [["GET", "/admin/new"], ["GET", "/admin/pending"], ["GET", "/admin/conversation?id=x"], ["POST", "/admin/reply"], ["POST", "/admin/done"], ["POST", "/admin/delete"]]) {
+    for (const [method, path] of [["GET", "/admin/new"], ["GET", "/admin/pending"], ["GET", "/admin/conversation?id=x"], ["POST", "/admin/reply"], ["POST", "/admin/mail"], ["POST", "/admin/done"], ["POST", "/admin/delete"]]) {
       for (const token of [undefined, "wrong", `${KEY}x`, KEY.slice(0, -1)]) {
         assert.equal((await w.call(method, path, { token, origin: null, body: method === "POST" ? {} : undefined })).status, 401, `${path} ${token}`);
       }
@@ -246,21 +248,86 @@ describe("给我们用的接口", () => {
     assert.equal((await w.poll(t)).at(-1).text, "看到了");
   });
 
-  test("两分钟没来取过，回话时发纯文本邮件，带回页面的链接", async () => {
+  test("两分钟没来取过，回话时寄一封纯文本通知，不带聊天内容", async () => {
     const t = await w.open("away@example.com");
-    await w.say(t, "你好");
+    await w.say(t, "这是客人说的话");
     const id = await w.idOf(t);
     await w.db.prepare("UPDATE conversations SET polled_at = ?1 WHERE id = ?2").bind(Date.now() - 121_000, id).run();
     const r = await w.admin("POST", "/admin/reply", { body: { conversation: id, text: "<b>回你了</b>" } });
-    assert.equal(r.data.mail, "发了");
+    assert.equal(r.data.mail, "通知了");
     const m = w.seen.mail.at(-1);
     assert.deepEqual(m.to, ["away@example.com"]);
     assert.equal(m.auth, "Bearer re_test");
     assert.equal(m.from, "半渡旅人 <chat@example.com>");
-    assert.match(m.subject, /半渡旅人/);
-    assert.ok(m.text.includes("「半渡旅人」回你的") && m.text.includes("<b>回你了</b>"));
-    assert.ok(m.text.includes(`${SITE}/contact/#c=${t}`));
+    assert.equal(m.subject, "你问的事有回话了");
+    assert.equal(m.text, NOTICE(t));
     assert.equal(m.html, undefined);
+    assert.ok(!JSON.stringify(m).includes("回你了") && !JSON.stringify(m).includes("客人说的话"));
+  });
+
+  test("连回三句只寄一封；回来看过又走了，才寄第二封", async () => {
+    const t = await w.open("three@example.com");
+    await w.say(t, "客人的悄悄话");
+    const id = await w.idOf(t);
+    const start = w.seen.mail.length;
+    const sent = () => w.seen.mail.slice(start);
+    /** 当作他已经走了两分钟多，之前的事都往前挪五分钟 */
+    const leave = async () => {
+      await w.db.prepare("UPDATE messages SET created_at = created_at - 300000 WHERE conversation_id = ?1").bind(id).run();
+      await w.db.prepare("UPDATE conversations SET polled_at = polled_at - 300000 WHERE id = ?1").bind(id).run();
+    };
+    const reply = async (text) => (await w.admin("POST", "/admin/reply", { body: { conversation: id, text } })).data.mail;
+    await leave();
+    assert.deepEqual([await reply("答复甲"), await reply("答复乙"), await reply("答复丙")], ["通知了", "通知过了", "通知过了"]);
+    assert.equal(sent().length, 1);
+    // 走得再久，没回来过就不寄
+    await leave();
+    assert.equal(await reply("答复丁"), "通知过了");
+    // 小窗关着时来取不算回来过
+    await w.call("GET", "/poll?after=0&closed=1", { token: t });
+    assert.equal(await reply("答复戊"), "通知过了");
+    assert.equal(sent().length, 1);
+    await w.poll(t); // 开着窗回来看
+    assert.equal(await reply("他正看着"), "不用发");
+    await leave();
+    assert.deepEqual([await reply("答复己"), await reply("答复庚")], ["通知了", "通知过了"]);
+    assert.equal(sent().length, 2);
+    assert.ok(sent().every((m) => m.text === NOTICE(t) && !/答复|悄悄话|正看着/.test(JSON.stringify(m))));
+    const marks = (await w.db.prepare("SELECT mail FROM messages WHERE conversation_id = ?1 AND role = 'us' ORDER BY seq").bind(id).all()).results;
+    assert.deepEqual(marks.map((x) => x.mail), ["通知了", "通知过了", "通知过了", "通知过了", "通知过了", "不用发", "通知了", "通知过了"]);
+  });
+
+  test("跟进信：标题正文寄到邮箱，加链接和说明，窗口里也看得到", async () => {
+    const t = await w.open("follow@example.com");
+    await w.say(t, "想做一条片");
+    const conversation = await w.idOf(t);
+    await w.db.prepare("UPDATE conversations SET updated_at = 1000 WHERE id = ?1").bind(conversation).run();
+    const count = w.seen.mail.length;
+    const r = await w.admin("POST", "/admin/mail", { body: { conversation, subject: " 周三给你样片 ", text: "样片周三发你。\n先看节奏。\n" } });
+    assert.deepEqual(r.data, { ok: true, mail: "跟进信" });
+    assert.equal(w.seen.mail.length, count + 1);
+    const m = w.seen.mail.at(-1);
+    assert.deepEqual([m.to, m.subject], [["follow@example.com"], "周三给你样片"]);
+    assert.equal(m.text, `样片周三发你。\n先看节奏。\n\n${NOTICE(t).split("\n\n").slice(1).join("\n\n")}`);
+    const last = (await w.poll(t)).at(-1);
+    assert.deepEqual([last.role, last.text], ["us", "样片周三发你。\n先看节奏。"]);
+    assert.equal((await w.row(`SELECT mail FROM messages WHERE seq = ${last.seq}`)).mail, "跟进信");
+    assert.ok((await w.row(`SELECT updated_at FROM conversations WHERE id = '${conversation}'`)).updated_at > 1000);
+    assert.equal((await w.row(`SELECT COUNT(*) AS n FROM messages WHERE conversation_id = '${conversation}' AND role = 'guest' AND handled = 0`)).n, 1);
+  });
+
+  test("跟进信坏样本：标题、正文、会话不对都不寄", async () => {
+    const t = await w.open();
+    const conversation = await w.idOf(t);
+    const count = w.seen.mail.length;
+    const good = { conversation, subject: "标题", text: "正文" };
+    for (const bad of [{ subject: "" }, { subject: "  " }, { subject: "字".repeat(61) }, { subject: "a\nb" }, { subject: 3 }, { text: "" }, { text: " \n " }, { text: "字".repeat(5001) }]) {
+      assert.equal((await w.admin("POST", "/admin/mail", { body: { ...good, ...bad } })).status, 400, JSON.stringify(bad));
+    }
+    assert.equal((await w.admin("POST", "/admin/mail", { body: { ...good, conversation: "nope" } })).status, 404);
+    assert.equal(w.seen.mail.length, count);
+    assert.deepEqual(await w.poll(t), []);
+    assert.equal((await w.admin("POST", "/admin/mail", { body: { ...good, subject: "字".repeat(60) } })).data.ok, true);
   });
 
   test("reply、conversation、delete 坏样本", async () => {
@@ -463,14 +530,16 @@ describe("清理、叫醒、没配邮件、出错、拉黑、日志", () => {
     });
   }
 
-  test("没配叫醒网址就跳过；没配邮件记一笔「没发」", async () => {
+  test("没配叫醒网址就跳过；没配邮件记一笔「没发成」", async () => {
     const w = await start();
     const t = await w.open("nomail@example.com");
     await w.say(t, "嗨");
     const id = await w.idOf(t);
     await w.db.prepare("UPDATE conversations SET polled_at = 0").run();
-    assert.equal((await w.admin("POST", "/admin/reply", { body: { conversation: id, text: "回你" } })).data.mail, "没发");
-    assert.equal((await w.row("SELECT mail FROM messages WHERE role = 'us'")).mail, "没发");
+    assert.equal((await w.admin("POST", "/admin/reply", { body: { conversation: id, text: "回你" } })).data.mail, "没发成");
+    assert.equal((await w.row("SELECT mail FROM messages WHERE role = 'us'")).mail, "没发成");
+    assert.deepEqual((await w.admin("POST", "/admin/mail", { body: { conversation: id, subject: "题", text: "文" } })).data, { ok: false, mail: "没发成" });
+    assert.equal((await w.row("SELECT COUNT(*) AS n FROM messages WHERE role = 'us'")).n, 1, "没寄成不存");
     assert.equal(w.seen.mail.length + w.seen.wake.length, 0);
     await w.mf.dispose();
   });
@@ -482,6 +551,14 @@ describe("清理、叫醒、没配邮件、出错、拉黑、日志", () => {
     const r = await w.admin("POST", "/admin/reply", { body: { conversation: await w.idOf(t), text: "回你" } });
     assert.equal(r.data.mail, "没发成");
     assert.equal((await w.poll(t))[0].text, "回你");
+    // 上一封没寄成，下一句回话还要再试
+    await w.db.prepare("UPDATE conversations SET polled_at = 0").run();
+    const id = await w.idOf(t);
+    assert.equal((await w.admin("POST", "/admin/reply", { body: { conversation: id, text: "再回" } })).data.mail, "没发成");
+    assert.equal(w.seen.mail.length, 2);
+    // 跟进信没寄成：不存
+    assert.deepEqual((await w.admin("POST", "/admin/mail", { body: { conversation: id, subject: "题", text: "不该存下来" } })).data, { ok: false, mail: "没发成" });
+    assert.deepEqual((await w.poll(t)).map((m) => m.text), ["回你", "再回"]);
     await w.mf.dispose();
   });
 

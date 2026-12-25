@@ -12,7 +12,7 @@ export const SCRIPTS = {
 };
 
 // 认不出、认出两种以上、或者那份稿子发过了
-export const FALLBACK = "收到了，我看一下，回到你邮箱。";
+export const FALLBACK = "收到了，我看一下。有结果在这里回你，也会发邮件通知你。";
 
 export const FULL = "今天的留言满了，先去平台上给「半渡旅人」发私信。";
 export const OOPS = "出了点问题，过一会儿再试，或者去平台上给「半渡旅人」发私信。";

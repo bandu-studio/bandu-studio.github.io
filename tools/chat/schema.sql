@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS messages (
   text TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   handled INTEGER NOT NULL DEFAULT 0,
-  mail TEXT                         -- 只给 us：发了、没发、没发成、不用发
+  mail TEXT                         -- 只给 us：通知了、通知过了、不用发、没发成、跟进信
 );
 CREATE INDEX IF NOT EXISTS messages_conversation ON messages (conversation_id, seq);
 CREATE INDEX IF NOT EXISTS messages_todo ON messages (handled, role, seq);

@@ -202,7 +202,7 @@ const guest = {
     const after = number(new URL(request.url).searchParams.get("after"), 0);
     const now = Date.now();
     // 页面五秒来一次，不必每次都写库
-    // 小窗关着时也来取（带 closed=1），那不算在看：回话照样寄邮件
+    // 小窗关着时也来取（带 closed=1），那不算在看：回话照样寄通知
     const watching = new URL(request.url).searchParams.get("closed") !== "1";
     if (watching && now - conversation.polled_at >= 15_000) {
       await env.DB.prepare("UPDATE conversations SET polled_at = ?2 WHERE id = ?1").bind(conversation.id, now).run();
@@ -222,30 +222,47 @@ const guest = {
   },
 };
 
-/** 发邮件。没配就不发。返回记在消息上的那个词。 */
-async function mail(env, conversation, text) {
+/** 寄一封纯文本邮件。返回寄没寄成。 */
+async function post(env, conversation, subject, text) {
   if (!env.RESEND_API_KEY || !env.MAIL_FROM) {
     console.log("邮件没发：没配发信密钥或发件人");
-    return "没发";
+    return false;
   }
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        from: env.MAIL_FROM,
-        to: [conversation.email],
-        subject: "半渡旅人回了你",
-        text: `这是「半渡旅人」回你的：\n\n${text}\n\n回到页面接着聊：\n${origin(env)}/contact/#c=${conversation.token}\n\n这个链接能看到这次聊天，不要转给别人。直接回这封信我收不到，点链接接着说。\n`,
-      }),
+      body: JSON.stringify({ from: env.MAIL_FROM, to: [conversation.email], subject, text }),
       signal: AbortSignal.timeout(8000),
     });
-    if (res.ok) return "发了";
+    if (res.ok) return true;
     console.log("邮件没发成", res.status);
   } catch (error) {
     console.log("邮件没发成", error?.name);
   }
-  return "没发成";
+  return false;
+}
+
+/** 每封信末尾的链接和说明 */
+const back = (env, conversation) =>
+  `点这里看，也能接着聊：\n${origin(env)}/contact/#c=${conversation.token}\n\n这个链接能看到这次聊天，不要转给别人。这个邮箱只发通知，直接回信我收不到。\n`;
+
+/**
+ * 客人不在看时寄一封通知，里面不带聊天内容。返回记在消息上的那个词。
+ * 上一封通知寄出以后，他还没开着窗口来取过消息，就不再寄。
+ * 先在这条消息上占位再寄，两句同时回也只寄一封。
+ */
+async function notify(env, conversation, seq) {
+  const claimed = await env.DB.prepare(
+    "UPDATE messages SET mail = '通知了' WHERE seq = ?1 AND NOT EXISTS " +
+      "(SELECT 1 FROM messages m JOIN conversations c ON c.id = m.conversation_id " +
+      "WHERE c.id = ?2 AND m.mail = '通知了' AND m.created_at >= c.polled_at) RETURNING seq",
+  )
+    .bind(seq, conversation.id)
+    .first();
+  if (!claimed) return "通知过了";
+  const sent = await post(env, conversation, "你问的事有回话了", `你在半渡问的事，有回话了。\n\n${back(env, conversation)}`);
+  return sent ? "通知了" : "没发成";
 }
 
 async function find(env, id) {
@@ -307,9 +324,27 @@ const admin = {
       env.DB.prepare("UPDATE messages SET handled = 1 WHERE conversation_id = ?1 AND role = 'guest' AND seq <= ?2").bind(conversation.id, upto),
       env.DB.prepare("UPDATE conversations SET updated_at = ?2 WHERE id = ?1").bind(conversation.id, now),
     ]);
-    const status = now - conversation.polled_at > ONLINE ? await mail(env, conversation, text) : "不用发";
-    await env.DB.prepare("UPDATE messages SET mail = ?2 WHERE seq = ?1").bind(inserted.results[0].seq, status).run();
+    const seq = inserted.results[0].seq;
+    const status = now - conversation.polled_at > ONLINE ? await notify(env, conversation, seq) : "不用发";
+    await env.DB.prepare("UPDATE messages SET mail = ?2 WHERE seq = ?1").bind(seq, status).run();
     return { ok: true, mail: status };
+  },
+
+  // 跟进信：内容寄到邮箱。寄成了才存进会话，窗口里也看得到。不改「处理过」的记号
+  "POST /admin/mail": async (request, env) => {
+    const input = await body(request);
+    const subject = typeof input.subject === "string" ? input.subject.trim() : "";
+    const text = typeof input.text === "string" ? input.text.trim() : "";
+    if (!subject || /[\r\n]/.test(subject) || [...subject].length > 60) throw new Reply(400, "标题不能是空的，只能一行，不超过 60 字。");
+    if (!text || [...text].length > 5000) throw new Reply(400, "正文不能是空的，也不能超过 5000 字。");
+    const conversation = await find(env, input.conversation);
+    if (!(await post(env, conversation, subject, `${text}\n\n${back(env, conversation)}`))) return { ok: false, mail: "没发成" };
+    const now = Date.now();
+    await env.DB.batch([
+      insert(env, conversation.id, "us", text, now, "跟进信"),
+      env.DB.prepare("UPDATE conversations SET updated_at = ?2 WHERE id = ?1").bind(conversation.id, now),
+    ]);
+    return { ok: true, mail: "跟进信" };
   },
 
   // 看过了、不用回的。只改记号，不给客人发任何东西

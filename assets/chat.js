@@ -18,7 +18,7 @@
   var TIMEOUT = 8000;                    // 后端这么久没回就算连不上
   var OPEN = 5000, CLOSED = 30000;       // 多久取一次：窗口开着，窗口关着
   var GAP = 5 * 60000;                   // 两条隔这么久以上才标时间
-  var HELLO = '你好，我是春卷，一个 AI。先留个邮箱，我们就开始聊。你关了窗口，回话也能寄到。';
+  var HELLO = '你好，我是春卷，一个 AI。';
   var GO = '想聊什么直接说，常见的事我当场答，别的旅人看过再回你。';
   var SUB = '常见的事当场答';
   var OFFLINE = '现在连不上，先去平台上给「半渡旅人」发私信。';
@@ -110,16 +110,27 @@
   compose.appendChild(input);
   compose.appendChild(send);
 
-  var mail = attrs(el('form', 'bchat-mail'), { novalidate: '' });
-  mail.hidden = true;
-  var email = attrs(el('input'), { type: 'email', placeholder: '你的邮箱', 'aria-label': '你的邮箱', autocomplete: 'email', maxlength: '254' });
+  // 填邮箱是单独的一张卡片，和打字框分开
+  var gate = el('div', 'bchat-gate');
+  gate.hidden = true;
+  var mail = attrs(el('form', 'bchat-mail'), { novalidate: '', 'aria-labelledby': 'bchat-ask' });
+  var email = attrs(el('input'), { id: 'bchat-email', type: 'email', placeholder: 'name@example.com', autocomplete: 'email', maxlength: '254' });
+  var bad = attrs(el('p', 'bchat-bad'), { id: 'bchat-bad', role: 'alert' });
+  bad.hidden = true;
   var mailSend = el('button', 'bchat-mail-send', '开始聊');
   mailSend.type = 'submit';
-  mail.appendChild(email);
-  mail.appendChild(mailSend);
   var undo = el('button', 'bchat-undo');
   undo.type = 'button';
   undo.hidden = true;
+  mail.appendChild(attrs(el('h2', '', '先留个邮箱'), { id: 'bchat-ask' }));
+  mail.appendChild(el('p', 'bchat-why', '后面有结果，好通知你。聊天的内容不会发到邮箱。'));
+  mail.appendChild(attrs(el('label', '', '邮箱'), { 'for': 'bchat-email' }));
+  mail.appendChild(email);
+  mail.appendChild(bad);
+  mail.appendChild(mailSend);
+  mail.appendChild(undo);
+  gate.appendChild(mail);
+  body.appendChild(gate);
 
   var note = attrs(el('p', 'bchat-note'), { role: 'alert' });
   note.hidden = true;
@@ -127,8 +138,6 @@
   var foot = el('div', 'bchat-foot');
   foot.appendChild(note);
   foot.appendChild(compose);
-  foot.appendChild(mail);
-  foot.appendChild(undo);
   panel.appendChild(head);
   panel.appendChild(banner);
   panel.appendChild(body);
@@ -221,10 +230,22 @@
   }
 
   // ── 提示 ──
-  function fine() { banner.hidden = true; note.hidden = true; }
+  function fine() {
+    banner.hidden = true;
+    note.hidden = true;
+    bad.hidden = true;
+    email.removeAttribute('aria-invalid');
+    email.removeAttribute('aria-describedby');
+  }
   function say(node, text) {
     node.textContent = text;
     node.hidden = false;
+  }
+  function wrong(text) {                 // 邮箱填错：提示紧挨着邮箱框
+    say(bad, text);
+    attrs(email, { 'aria-invalid': 'true', 'aria-describedby': 'bchat-bad' });
+    bottom();
+    email.focus();
   }
   function complain(r) {
     keepBottom(function () { say(banner, r.status === 0 || !r.data.error ? OFFLINE : r.data.error); });
@@ -265,7 +286,7 @@
     return s[0] === token ? Number(s[1]) || 0 : 0;
   }
 
-  // 页面在前台才取。窗口关着时告诉后端，免得被当成还在看，回话就不寄邮件了
+  // 页面在前台才取。窗口关着时告诉后端，免得被当成还在看，有回话就不通知了
   function poll() {
     clearTimeout(timer);
     if (!token || document.hidden) return;
@@ -317,8 +338,10 @@
   // ── 会话 ──
   function ask(on) {
     asking = on;
-    mail.hidden = !on;
-    compose.hidden = on;
+    gate.hidden = !on;
+    foot.hidden = on;                    // 没填邮箱时，窗口底下那一条整个不出现
+    if (on) body.classList.add('bchat-asking');
+    else body.classList.remove('bchat-asking');
     undo.hidden = !(on && back);
     if (back) undo.textContent = '接着用 ' + back.masked;
   }
@@ -427,8 +450,7 @@
     if (mailSend.disabled) return;
     fine();
     if (!/^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\.]{2,}$/.test(address)) {
-      say(note, '邮箱看着不对，改一下。');
-      email.focus();
+      wrong('邮箱看着不对，改一下。');
       return;
     }
     mailSend.disabled = undo.disabled = true;
@@ -437,7 +459,7 @@
       mailSend.disabled = undo.disabled = false;
       if (mine !== turn) return;
       if (r.status !== 200 || !r.data.token) {
-        if (r.status === 400 && r.data.error) say(note, r.data.error);
+        if (r.status === 400 && r.data.error) wrong(r.data.error);
         else complain(r);
         return;
       }

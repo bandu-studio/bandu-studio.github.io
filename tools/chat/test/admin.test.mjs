@@ -26,8 +26,9 @@ describe("回话命令", () => {
           req.url === "/admin/pending" ? latest
           : req.url === "/admin/new" ? { conversations: [{ conversation: "abc", last: 7, messages: [{ seq: 7, at: 0, text: EVIL }] }] }
           : req.url.endsWith("id=back") ? { conversation: "back", email: "secret@example.com", visits: [{ conversation: "bbb", last: Date.UTC(2026, 11, 20, 4) }, { conversation: "aaa", last: Date.UTC(2026, 11, 2, 4) }], messages: [{ seq: 9, at: 0, role: "guest", text: "又来了" }] }
-          : req.url.startsWith("/admin/conversation") ? { conversation: "abc", email: "secret@example.com", visits: [], messages: [{ seq: 7, at: 0, role: "guest", text: EVIL }, { seq: 8, at: 0, role: "us", text: "好", mail: "没发" }] }
-          : req.url === "/admin/reply" ? { ok: true, mail: "发了" }
+          : req.url.startsWith("/admin/conversation") ? { conversation: "abc", email: "secret@example.com", visits: [], messages: [{ seq: 7, at: 0, role: "guest", text: EVIL }, { seq: 8, at: 0, role: "us", text: "好", mail: "没发成" }] }
+          : req.url === "/admin/reply" ? { ok: true, mail: "通知了" }
+          : req.url === "/admin/mail" ? (body.includes("寄不出") ? { ok: false, mail: "没发成" } : { ok: true, mail: "跟进信" })
           : req.url === "/admin/done" ? { ok: true, done: 2 }
           : { deleted: 1 };
         res.end(JSON.stringify(data));
@@ -94,6 +95,33 @@ describe("回话命令", () => {
       assert.equal((await run(...args)).code, 1, args.join(" "));
     }
     assert.equal(seen.length, 0);
+  });
+
+  test("跟进信：第一行标题，空一行，后面正文；没寄成退出 1", async () => {
+    const file = join(home, "mail.txt");
+    const send = async (content) => {
+      writeFileSync(file, content);
+      seen = [];
+      return run("mail", "abc", file);
+    };
+    const ok = await send("\ufeff周三给你样片\r\n\r\n样片周三发你。\r\n\r\n先看节奏。\r\n");
+    assert.equal(ok.code, 0);
+    assert.match(ok.stdout, /寄出去了/);
+    assert.deepEqual([seen[0].method, seen[0].url, seen[0].body], ["POST", "/admin/mail", { conversation: "abc", subject: "周三给你样片", text: "样片周三发你。\n\n先看节奏。" }]);
+    for (const [content, why] of [
+      ["", /标题空着/], ["\n\n正文", /标题空着/], ["只有标题", /正文空着/], ["标题\n\n  \n", /正文空着/],
+      ["标题\n紧接着写正文", /第二行要空着/], [`${"字".repeat(61)}\n\n正文`, /超过 60 字/],
+    ]) {
+      const r = await send(content);
+      assert.equal(r.code, 1, content);
+      assert.match(r.stderr, why);
+      assert.equal(seen.length, 0, content);
+    }
+    assert.equal((await send(`${"字".repeat(60)}\n\n正文`)).code, 0);
+    const failed = await send("标题\n\n寄不出");
+    assert.equal(failed.code, 1);
+    assert.match(failed.stderr, /没寄成/);
+    for (const args of [["mail"], ["mail", "abc"], ["mail", "abc", "不存在的文件"]]) assert.equal((await run(...args)).code, 1, args.join(" "));
   });
 
   test("done：好样本和坏样本", async () => {

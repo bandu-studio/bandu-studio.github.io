@@ -4,9 +4,14 @@
 //   node tools/chat/admin.mjs new                              看还没处理的
 //   node tools/chat/admin.mjs pending                          定时检查用：有没报过的新消息退出码 0，没有 3，出错 1
 //   node tools/chat/admin.mjs show <会话号>                    看一次会话的全部往来
-//   node tools/chat/admin.mjs reply <会话号> <看到第几条> <文件>  回一句，内容从文件读
+//   node tools/chat/admin.mjs reply <会话号> <看到第几条> <文件>  回一句，只在窗口里回，内容从文件读
+//   node tools/chat/admin.mjs mail <会话号> <文件>               寄一封跟进信，内容寄到邮箱，窗口里也看得到
 //   node tools/chat/admin.mjs done <会话号> <看到第几条>          看过了不用回，不给客人发话
 //   node tools/chat/admin.mjs delete <会话号或邮箱>             删记录
+//
+// reply 不把内容寄出去。客人不在看时只寄一封通知，他回来看之前不寄第二封。
+// mail 的文件：第一行是标题，不超过 60 字。空一行。后面是正文。
+// mail 不标「处理过」，不用再回的另跑 done。
 //
 // 后端网址和密钥写在 ~/.config/bandu-chat/env，权限要是 600：
 //   BANDU_CHAT_URL=https://…
@@ -142,7 +147,26 @@ const commands = {
     }
     if (!text) die("回话文件是空的。");
     const data = await call("POST", "/admin/reply", { conversation: id, upto: Number(upto), text });
-    console.log(`回好了。邮件：${data.mail}`);
+    console.log(`回好了，内容只在窗口里。邮件：${data.mail}`);
+  },
+  async mail(id, file) {
+    if (!id || !file) die("用法：mail <会话号> <文件>。标题和正文只从文件读。");
+    let raw;
+    try {
+      raw = readFileSync(file, "utf8");
+    } catch {
+      die("读不到信的文件。");
+    }
+    const [first, gap = "", ...rest] = raw.replace(/^\ufeff/, "").split(/\r\n?|\n/);
+    const subject = first.trim();
+    const text = rest.join("\n").trim();
+    if (!subject) die("标题空着。第一行写标题。");
+    if ([...subject].length > 60) die("标题超过 60 字。");
+    if (gap.trim()) die("第二行要空着，正文从第三行写起。");
+    if (!text) die("正文空着。");
+    const data = await call("POST", "/admin/mail", { conversation: id, subject, text });
+    if (!data.ok) die("没寄成。正文没有存进会话。");
+    console.log("寄出去了，窗口里也看得到。");
   },
   async done(id, upto) {
     if (!id || !/^\d+$/.test(upto ?? "")) die("用法：done <会话号> <看到第几条>");
@@ -157,5 +181,5 @@ const commands = {
 };
 
 const [command, ...args] = process.argv.slice(2);
-if (!Object.hasOwn(commands, command ?? "")) die("用法：new | pending | show <会话号> | reply <会话号> <看到第几条> <文件> | done <会话号> <看到第几条> | delete <会话号或邮箱>");
+if (!Object.hasOwn(commands, command ?? "")) die("用法：new | pending | show <会话号> | reply <会话号> <看到第几条> <文件> | mail <会话号> <文件> | done <会话号> <看到第几条> | delete <会话号或邮箱>");
 await commands[command](...args);

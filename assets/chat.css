@@ -55,7 +55,7 @@
   color: var(--accent); background: none; border: 0; text-decoration: underline;
 }
 .bchat-panel .bchat-undo {
-  display: block; max-width: 100%; margin: 6px auto 0; padding: 8px 10px; font-size: 14px; line-height: 1.4;
+  display: block; max-width: 100%; margin: 6px auto -8px; padding: 8px 10px; font-size: 14px; line-height: 1.4;
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
   color: var(--accent); background: none; border: 0; text-decoration: underline;
 }
@@ -102,7 +102,7 @@
   background: var(--card); border-top: 1px solid var(--line);
 }
 .bchat-note { margin: 0 4px 8px; font-size: 13px; line-height: 1.5; }
-.bchat-compose, .bchat-mail { display: flex; align-items: flex-end; margin: 0; }
+.bchat-compose { display: flex; align-items: flex-end; margin: 0; }
 .bchat-panel textarea, .bchat-panel input {
   flex: 1; min-width: 0; margin: 0; padding: 9px 14px;
   /* 小于 16px 时苹果手机点进去会把页面放大 */
@@ -113,13 +113,27 @@
 .bchat-panel textarea:focus, .bchat-panel input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .bchat-panel textarea { height: 44px; resize: none; overflow-y: hidden; }
 .bchat-panel input { height: 44px; }
-.bchat-send, .bchat-mail-send {
-  flex: none; height: 44px; margin-left: 8px; border: 0; color: var(--accent-fg); background: var(--accent);
-}
-.bchat-send { width: 44px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.bchat-send, .bchat-mail-send { flex: none; height: 44px; border: 0; color: var(--accent-fg); background: var(--accent); }
+.bchat-send { width: 44px; margin-left: 8px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
 .bchat-send svg { width: 20px; height: 20px; }
-.bchat-mail-send { padding: 0 20px; font-size: 15px; border-radius: 22px; }
 .bchat-panel button:disabled { opacity: .55; cursor: default; }
+
+/* 第一步：填邮箱的卡片。放在招呼下面，剩下的地方里居中；地方不够时照常往下滚 */
+.bchat-asking { display: flex; flex-direction: column; }
+.bchat-asking .bchat-log { flex: none; }
+.bchat-gate { flex: none; margin: auto 0; padding: 4px 18px 14px; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+.bchat-mail {
+  margin: 0; padding: 16px 18px; background: var(--card);
+  border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 10px; box-shadow: var(--shadow);
+}
+.bchat-mail h2 { margin: 0; font-size: 18px; line-height: 1.4; text-align: center; }
+.bchat-why { margin: 4px 0 12px; font-size: 13px; line-height: 1.6; color: var(--muted); text-align: center; }
+.bchat-mail label { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 600; line-height: 1.5; }
+.bchat-panel .bchat-mail input { display: block; width: 100%; padding: 9px 12px; border-color: var(--muted); border-radius: 8px; }
+.bchat-panel .bchat-mail input:focus { border-color: var(--accent); }
+.bchat-panel .bchat-mail input[aria-invalid] { border-color: var(--fg); box-shadow: 0 0 0 1px var(--fg); }
+.bchat-bad { margin: 6px 0 0; font-size: 13px; font-weight: 600; line-height: 1.5; }
+.bchat-mail-send { display: block; width: 100%; margin-top: 12px; font-size: 16px; border-radius: 8px; }
 
 /* 手机上铺满整屏。高度和位置另由脚本跟着键盘调 */
 @media (max-width: 599.98px) {
