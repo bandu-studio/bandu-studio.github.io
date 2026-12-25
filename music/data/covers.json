@@ -1,4 +1,16 @@
 {
   "说明": "翻唱歌的数据，页面由 tools/build_covers.py 生成。署名按原件填，不猜。published 为 false 的不出页面。",
-  "covers": []
+  "covers": [
+    {
+      "slug": "meili-de-shenhua-2",
+      "title": "美丽的神话·苏醒",
+      "intro": "翻唱电影《神话》的《美丽的神话》苏醒版，男女对唱，向原作致意。",
+      "lyricist": "王中言",
+      "composer": "崔浚荣",
+      "original_singer": "孙楠、韩红",
+      "performer": "半渡旅人",
+      "duration_s": 282.3,
+      "published": true
+    }
+  ]
 }
