@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS desk_locks (
   conversation_id TEXT PRIMARY KEY,
   at INTEGER NOT NULL
 );
--- 一次性登录链接和登录过的设备。只存哈希
+-- 下面两张是旧登录方式的，不再用，先留着
 CREATE TABLE IF NOT EXISTS desk_logins (
   hash TEXT PRIMARY KEY,
   expires_at INTEGER NOT NULL
@@ -68,4 +68,27 @@ CREATE TABLE IF NOT EXISTS desk_logins (
 CREATE TABLE IF NOT EXISTS desk_devices (
   hash TEXT PRIMARY KEY,
   expires_at INTEGER NOT NULL
+);
+
+-- 回话页的密码。只有一行。只存哈希
+CREATE TABLE IF NOT EXISTS desk_password (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  salt TEXT NOT NULL,
+  hash TEXT NOT NULL,
+  rounds INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+-- 设密码的一次性链接，和局域网登录过的浏览器。只存哈希
+CREATE TABLE IF NOT EXISTS desk_setups (
+  hash TEXT PRIMARY KEY,
+  expires_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS desk_sessions (
+  hash TEXT PRIMARY KEY,
+  expires_at INTEGER NOT NULL
+);
+-- 密码错在什么时候，限次数用
+CREATE TABLE IF NOT EXISTS desk_fails (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL
 );

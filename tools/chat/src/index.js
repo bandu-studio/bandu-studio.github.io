@@ -2,7 +2,7 @@
 import blocklist from "../../edge/src/blocklist.json";
 import { makeMatcher } from "../../edge/src/cidr.js";
 import { AGENT_RE, ASNS, LINK, MESSAGE } from "../../edge/src/rules.js";
-import { UNDRAFTED, desk, draftRoutes, dropDraft, logoutAll, newLogin, status, sweep } from "./desk.js";
+import { UNDRAFTED, desk, draftRoutes, dropDraft, logoutAll, newSetup, status, sweep } from "./desk.js";
 import { Reply, body, bump, find, hex, json, letter, mask, newToken, number, random, replyText, salted, sameKey, today } from "./lib.js";
 import { detect } from "./match.js";
 import { FALLBACK, FULL, GONE, OOPS, SCRIPTS } from "./replies.js";
@@ -311,8 +311,8 @@ const admin = {
 
   ...draftRoutes,
 
-  // 回话页的登录链接。凭证由命令行拼成网址
-  "POST /admin/login": async (_request, env) => ({ token: await newLogin(env) }),
+  // 回话页设密码的一次性链接。凭证由命令行拼成路径
+  "POST /admin/set-password": async (_request, env) => ({ token: await newSetup(env) }),
 
   "POST /admin/logout-all": async (_request, env) => {
     await logoutAll(env);
@@ -346,13 +346,17 @@ export default {
     const cors = {};
     try {
       // 回话页和状态那一行：同源访问，不走下面给网页小窗的跨域核对
-      if (pathname === "/desk" || pathname.startsWith("/desk/")) return await desk(request, env, { reply: sendReply, letter: sendLetter });
+      // 回话页只认带对钥匙的转发程序。没带对的往下走，和不存在的路径一样回 404
+      if ((pathname === "/desk" || pathname.startsWith("/desk/")) && (await sameKey(request.headers.get("X-Desk-Key") ?? "", env.GATE_KEY))) {
+        return await desk(request, env, { reply: sendReply, letter: sendLetter });
+      }
       if (pathname.startsWith("/status/")) return await status(request, env);
       if (pathname.startsWith("/admin/")) {
         if (!(await sameKey(bearer(request), env.ADMIN_KEY))) return json({ error: "密钥不对。" }, 401);
         const handler = admin[`${request.method} ${pathname}`];
         return handler ? json(await handler(request, env)) : json({ error: "没有这个接口。" }, 404);
       }
+      if (!Object.keys(guest).some((route) => route.endsWith(` ${pathname}`))) return json({ error: "没有这个接口。" }, 404);
       if (request.headers.get("Origin") !== origin(env)) return json({ error: "不能从这里调用。" }, 403);
       cors["Access-Control-Allow-Origin"] = origin(env);
       cors.Vary = "Origin";

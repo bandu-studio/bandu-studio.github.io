@@ -22,20 +22,29 @@ ${inner}
 </html>
 `;
 
+// 用户名框是给浏览器记密码用的，不显示。method="post"：脚本万一没跑，密码也不会跑到网址里
+const USER = `<input type="text" name="username" autocomplete="username" value="半渡" readonly hidden>`;
+const box = (id, autocomplete, label) =>
+  `<label for="${id}">${label}</label><input type="password" id="${id}" name="${id}" autocomplete="${autocomplete}" autocapitalize="off">`;
+
 export const PAGE = shell(`<p id="note" class="note" role="status"></p>
+<form id="gate" method="post" hidden>
+  ${USER}
+  <input type="password" id="password" name="password" autocomplete="current-password" autocapitalize="off" aria-label="密码">
+  <div class="actions"><button type="button" class="quiet reveal">显示</button><button type="submit" class="primary">登录</button></div>
+</form>
+<form id="set" method="post" hidden>
+  ${USER}
+  ${box("first", "new-password", "新密码，8 到 200 位")}
+  ${box("second", "new-password", "再输一遍")}
+  <div class="actions"><button type="button" class="quiet reveal">显示</button><button type="submit" class="primary">存好</button></div>
+</form>
 <div id="desk" hidden>
   <section id="waiting"><h2><span>等您点头</span><span class="count"></span></h2><div class="cards"></div></section>
   <section id="unseen"><h2><span>春卷还没看的</span><span class="count"></span></h2><div class="cards"></div></section>
   <section id="orphans" hidden><h2><span>没发出去的字</span></h2><div class="cards"></div></section>
   <section id="recent"><h2><span>春卷自己回过的</span><span class="count"></span></h2><div class="list"></div></section>
-  <section class="phone">
-    <button type="button" id="phone" class="quiet">给手机登录</button>
-    <div id="qr" hidden></div>
-  </section>
 </div>`);
-
-export const LOGIN_PAGE = shell(`<p id="note" class="note" role="status"></p>
-<button type="button" id="login" class="primary">在这台设备登录</button>`);
 
 export const APP_CSS = `:root {
   color-scheme: light dark;
@@ -113,10 +122,8 @@ button:disabled { cursor: default; border-color: var(--border) !important; backg
 .a { margin-top: 2px; font-size: 13px; color: var(--muted); }
 .you { margin-right: 6px; padding: 0 7px; border-radius: 6px; font-size: 12px; font-weight: 650; background: var(--ok-bg); color: var(--ok-ink); }
 .kept { margin: 0 0 10px; }
-.phone { margin-top: 26px; }
-#login { display: block; width: 100%; }
-#qr { margin-top: 12px; }
-#qr svg { display: block; width: 220px; max-width: 100%; height: auto; background: #FFFFFF; border-radius: 10px; }
+label { display: block; margin: 8px 4px 4px; font-size: 13px; color: var(--muted); }
+form .actions { margin-top: 4px; }
 `;
 
 export const APP_JS = String.raw`"use strict";
@@ -124,7 +131,6 @@ export const APP_JS = String.raw`"use strict";
   var TITLE = "半渡网站留言";
   var SHOWN = 3; // 每条往来默认露最近几句
   var HOLD = 5000; // 点了「不回」，过这么久才发出去，中间能撤回
-  var LOGGED_OUT = "这台设备还没登录";
   var $ = function (s, root) { return (root || document).querySelector(s); };
   var note = $("#note");
 
@@ -150,24 +156,10 @@ export const APP_JS = String.raw`"use strict";
         if (res.ok) return data;
         var error = new Error(data.error || "后端回了 " + res.status);
         error.status = res.status;
+        error.password = data.password;
         throw error;
       });
     }, function () { throw new Error("连不上后端。您的字还在，过一会儿再试。"); });
-  }
-
-  /* ---------- 登录页 ---------- */
-  var loginButton = $("#login");
-  if (loginButton) {
-    var token = location.hash.slice(1);
-    if (!token) { loginButton.hidden = true; note.textContent = "这条链接不完整，换一条新的。"; return; }
-    loginButton.addEventListener("click", function () {
-      loginButton.disabled = true;
-      api("POST", "login", { token: token }).then(function () { location.replace("/desk"); }, function (error) {
-        note.textContent = error.message;
-        loginButton.disabled = error.status === 401 || error.status === 429;
-      });
-    });
-    return;
   }
 
   /* ---------- 没发出去的字存在这台设备上 ---------- */
@@ -400,7 +392,7 @@ export const APP_JS = String.raw`"use strict";
       c.busy = false;
       lock(c, false);
       say(c, (what === "send" ? "没发出去。" : "没记上。") + error.message, true);
-      if (error.status === 401) loggedOut(); else refresh();
+      if (error.status === 401) loggedOut(error.password); else refresh();
     });
   }
 
@@ -503,12 +495,16 @@ export const APP_JS = String.raw`"use strict";
 
   var timer = null;
   var asked = 0;
-  function loggedOut() {
+  var gate = $("#gate");
+  var setForm = $("#set");
+  /* 局域网没登录或登录过期。卡片只是藏起来，正在写的字还在 */
+  function loggedOut(hasPassword) {
     clearInterval(timer);
     dropHeld();
     $("#desk").hidden = true;
     document.title = TITLE;
-    note.textContent = LOGGED_OUT;
+    if (!hasPassword) { gate.hidden = true; note.textContent = "还没设密码"; }
+    else if (gate.hidden) { gate.hidden = false; note.textContent = ""; }
   }
   function refresh() {
     var turn = ++asked;
@@ -516,6 +512,7 @@ export const APP_JS = String.raw`"use strict";
       if (turn !== asked) return; /* 晚到的旧结果不盖掉新的 */
       now = data.now;
       note.textContent = "";
+      gate.hidden = true;
       $("#desk").hidden = false;
       layout(data);
       orphans();
@@ -524,50 +521,77 @@ export const APP_JS = String.raw`"use strict";
       document.title = (count ? "(" + count + ") " : "") + TITLE;
     }, function (error) {
       if (turn !== asked) return;
-      if (error.status === 401) loggedOut();
+      if (error.status === 401) loggedOut(error.password);
       else note.textContent = "没取到最新的：" + error.message;
     });
   }
+  function start() {
+    clearInterval(timer);
+    timer = setInterval(refresh, 15000);
+    return refresh();
+  }
 
-  $("#phone").addEventListener("click", function () {
-    var box = $("#qr");
-    api("POST", "phone", {}).then(function (data) {
-      var NS = "http://www.w3.org/2000/svg";
-      var quiet = 4;
-      var size = data.rows.length + quiet * 2;
-      var svg = document.createElementNS(NS, "svg");
-      svg.setAttribute("viewBox", "0 0 " + size + " " + size);
-      svg.setAttribute("role", "img");
-      svg.setAttribute("aria-label", "给手机登录的二维码");
-      var d = "";
-      data.rows.forEach(function (row, y) {
-        for (var x = 0; x < row.length; x++) if (row[x] === "1") d += "M" + (x + quiet) + " " + (y + quiet) + "h1v1h-1z";
-      });
-      var back = document.createElementNS(NS, "rect");
-      back.setAttribute("width", size);
-      back.setAttribute("height", size);
-      back.setAttribute("fill", "#fff");
-      var dots = document.createElementNS(NS, "path");
-      dots.setAttribute("d", d);
-      dots.setAttribute("fill", "#000");
-      svg.append(back, dots);
-      box.textContent = "";
-      box.append(el("p", "hint", "用手机扫，5 分钟内有效，只能用一次。"), svg);
-      box.hidden = false;
-      setTimeout(function () { box.hidden = true; box.textContent = ""; }, 300000);
-    }, function (error) {
-      box.textContent = "";
-      box.append(el("p", "result failed", error.message));
-      box.hidden = false;
+  /* ---------- 登录和设密码 ---------- */
+  [gate, setForm].forEach(function (form) {
+    var toggle = $(".reveal", form);
+    toggle.addEventListener("click", function () {
+      var show = toggle.textContent === "显示";
+      form.querySelectorAll("input[name]:not([name=username])").forEach(function (input) { input.type = show ? "text" : "password"; });
+      toggle.textContent = show ? "藏起来" : "显示";
     });
   });
 
+  function post(form, path, body, done) {
+    var submit = $("button[type=submit]", form);
+    submit.disabled = true;
+    api("POST", path, body).then(function () { submit.disabled = false; done(); }, function (error) {
+      submit.disabled = false;
+      note.textContent = error.message;
+    });
+  }
+
+  gate.addEventListener("submit", function (event) {
+    event.preventDefault();
+    var input = $("#password");
+    if (!input.value) { note.textContent = "先输密码。"; return; }
+    note.textContent = "";
+    post(gate, "login", { password: input.value }, function () {
+      gate.hidden = true;
+      input.value = "";
+      start();
+    });
+  });
+
+  /* 一读到就把地址栏里的凭证抹掉 */
+  var setup = "";
+  if (location.hash.indexOf("#set.") === 0) {
+    setup = location.hash.slice(5);
+    history.replaceState(null, "", location.pathname);
+  }
+  setForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    var first = $("#first").value;
+    var length = Array.from(first).length;
+    if (length < 8 || length > 200) { note.textContent = "密码要 8 到 200 位。"; return; }
+    if (first !== $("#second").value) { note.textContent = "两遍不一样，再输一次。"; return; }
+    note.textContent = "";
+    post(setForm, "set", { token: setup, password: first }, function () {
+      setForm.hidden = true;
+      setForm.reset();
+      start().then(function () { note.textContent = "密码存好了。"; });
+    });
+  });
+  /* 页面开着时把设密码的链接粘进同一个标签，只有 # 后面变了 */
+  window.addEventListener("hashchange", function () { if (location.hash.indexOf("#set.") === 0) location.reload(); });
+
   /* 离开这一页（包括切到别的网址又退回来），还没发的「不回」作废 */
   window.addEventListener("pagehide", dropHeld);
-
-  note.textContent = "正在打开…";
-  timer = setInterval(refresh, 15000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden && !$("#desk").hidden) refresh(); });
-  refresh();
+
+  if (setup) setForm.hidden = false;
+  else {
+    note.textContent = "正在打开…";
+    start();
+  }
 })();
 `;

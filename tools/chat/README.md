@@ -21,6 +21,7 @@
 | `src/replies.js` | 当场回的稿子和固定句子 |
 | `schema.sql` | 表结构 |
 | `upgrade-desk.sql` | 旧库加回话页的表 |
+| `upgrade-gate.sql` | 旧库加密码登录的表 |
 | `make-config.mjs` | 出一份部署用的配置 |
 | `admin.mjs` | 看新消息、回话、删记录，用法写在文件开头 |
 
@@ -41,14 +42,15 @@
 
 ## 回话页「半渡网站留言」
 
-网址是后端的 `/desk`。价钱和答应的事先拟稿，在这一页上点头才发。
+价钱和答应的事先拟稿，在这一页上点头才发。
+这一页只从家里打开。直接开后端网址的 `/desk` 是 404。
 
 | 命令 | 做什么 |
 |---|---|
 | `admin.mjs draft <会话号> <看到第几条> <类别> <文件>` | 拟一份稿子 |
 | `admin.mjs drafts` | 看稿子的状态，不带内容 |
-| `admin.mjs login` | 出一条一次性登录链接，30 分钟内有效 |
-| `admin.mjs logout-all` | 所有设备退出，没用过的链接作废 |
+| `admin.mjs set-password` | 出一条一次性的设密码路径，24 小时内有效 |
+| `admin.mjs logout-all` | 局域网登录过的全部退出 |
 
 - 类别只有六种：`价钱`、`接不接`、`交期`、`见面`、`寄信`、`拿不准`。
 - `寄信` 的文件格式和 `mail` 一样。页面上点「发送」就寄出去。
@@ -58,17 +60,37 @@
 - 点「不回」先等 5 秒，能撤回。5 秒内关掉页面，就当没点。
 - 稿子拟到的话，`new`、`pending` 和叫醒都不再提。之后客人又说的照旧。
 
-### 登录
+### 谁能打开
 
-- 打开链接后要点「在这台设备登录」才算用掉。聊天软件和邮件的预览不会用掉它。
-- 登录后记 180 天。库里只存哈希。
-- 登录过的设备上点「给手机登录」，出一张 5 分钟内有效的二维码。
-- 一个来源每天最多试 20 次。
-- 二维码用 [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator)，`MIT` 许可。在后端生成，不请求外面的服务。
+浏览器只连家里那台机器，由它上面的转发程序把 `/desk` 底下的请求转给后端。
+转发程序先删掉浏览器带来的同名头，再加这三个：
+
+| 请求头 | 放什么 |
+|---|---|
+| `X-Desk-Key` | 和后端的 `GATE_KEY` 一样的钥匙 |
+| `X-Desk-Way` | `tailnet` 或 `lan` |
+| `X-Desk-Origin` | 浏览器看到的那个源，`协议://主机:端口`，结尾不带斜杠 |
+
+- 钥匙不对，`/desk` 底下一律 404，和不存在的路径回的一样。`GATE_KEY` 没配或不到 24 位也一样。
+- `tailnet` 来的直接当登录过。别的值都当 `lan`，要输密码。
+- 改数据的接口，`Origin` 要等于 `X-Desk-Origin`。
+- 转发程序的出口地址和浏览器的 `User-Agent` 照样过拉黑规则。
+
+### 密码
+
+- 设密码和重设都用 `set-password`。它只打路径 `/desk#set.<凭证>`，接在家里的地址后面打开。
+- 链接只能用一次，24 小时内有效。重跑命令，旧链接作废。
+- 新密码存好以前旧的照用。存好以后，局域网登录过的全部退出。
+- 密码 8 到 200 位。页面上没有改密码的入口。
+- 登录后关掉浏览器就没了，最多 12 小时。有的浏览器开了「继续上次浏览」会把它留下。
+- 15 分钟内错 5 次，等 15 分钟。每天最多错 50 次，按北京时间分天。重设密码不清次数。
+- 库里只存 `PBKDF2-SHA256` 加盐 2 万圈的结果，再用 `HASH_KEY` 搅一道。换了 `HASH_KEY` 要重设密码。
+- 2 万圈在开发机的本地运行环境里约 2.5 毫秒。线上免费版每次上限 10 毫秒。
 
 ### 给状态页的一行
 
 `GET /status/<STATUS_KEY>.json`。没配钥匙回 404。只有条数和时间，没有话、邮箱和会话号。
+`detail_url` 和问题里的 `link` 只给路径 `/desk`。
 
 - `data.waiting_count` 数会话：有稿子等着的，加上没稿子、客人的话满 10 分钟没处理的。
 - `data.oldest_waiting_at` 是其中最早那一句的时间，没有就是 `null`。
@@ -81,11 +103,14 @@
 
 ```sh
 npx wrangler d1 execute <库名> --remote --file upgrade-desk.sql -c <部署用的配置>
+npx wrangler d1 execute <库名> --remote --file upgrade-gate.sql -c <部署用的配置>
 npx wrangler secret put STATUS_KEY -c <部署用的配置>
+npx wrangler secret put GATE_KEY -c <部署用的配置>
 npm ci && npm test && npx wrangler deploy -c <部署用的配置>
 ```
 
-这一份只加表和索引。旧程序在新表上照常跑，要退回旧版不用改库。
+这两份只加表和索引。旧程序在新表上照常跑，要退回旧版不用改库。
+换成密码登录以后，后端网址的回话页立刻打不开。等家里的转发程序装好再部署。
 
 ## 本机跑
 
@@ -126,6 +151,7 @@ npm test && npx wrangler deploy -c wrangler.bandu-chat-trial.local.jsonc
 | `MAIL_FROM` | 发件人，例如 `半渡旅人 <名字@验证过的域名>` | 在 `Resend` 验证域名后定 |
 | `WAKE_URL` | 有新消息时请求的网址。可以不配 | 接收方给出 |
 | `STATUS_KEY` | 状态那一行的钥匙，至少 24 位。可以不配 | 自己生成，只用字母、数字和短横线 |
+| `GATE_KEY` | 转发程序进回话页的钥匙，至少 24 位。没配就打不开回话页 | 自己生成，两边配一样的 |
 | `LIMIT_EMAIL_PER_DAY` | 一个邮箱每天几条，已写 20 | `wrangler.jsonc` |
 | `LIMIT_SOURCE_STARTS_PER_DAY` | 一个来源每天新开几次，已写 20 | `wrangler.jsonc` |
 | `LIMIT_SITE_PER_DAY` | 全站每天几条，已写 300 | `wrangler.jsonc` |

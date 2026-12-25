@@ -10,8 +10,8 @@
 //   node tools/chat/admin.mjs delete <会话号或邮箱>             删记录
 //   node tools/chat/admin.mjs draft <会话号> <看到第几条> <类别> <文件>  拟一份稿子，等回话页上点头
 //   node tools/chat/admin.mjs drafts                           看稿子的状态，不带内容
-//   node tools/chat/admin.mjs login                            出一条回话页的一次性登录链接，30 分钟内有效
-//   node tools/chat/admin.mjs logout-all                       让回话页的所有设备退出
+//   node tools/chat/admin.mjs set-password                     出一条一次性的设密码路径，24 小时内有效
+//   node tools/chat/admin.mjs logout-all                       让局域网登录过回话页的全部退出
 //
 // draft 的类别：价钱、接不接、交期、见面、寄信、拿不准。寄信的文件格式和 mail 一样。
 // 一个会话只留一份等着的稿子，再存就换掉旧的。直接 reply 或 done，等着的稿子跟着收掉。
@@ -219,15 +219,15 @@ const commands = {
     if (!drafts.length) return console.log("没有稿子。");
     for (const d of drafts) console.log(`会话 ${visible(d.conversation)}  ${visible(d.kind)}  ${visible(d.status)}  ${when(d.at)}`);
   },
-  async login() {
-    const { url } = config();
-    const { token } = await call("POST", "/admin/login", {});
+  // 只打路径：回话页的地址是家里的，不写在这里
+  async "set-password"() {
+    const { token } = await call("POST", "/admin/set-password", {});
     if (!/^[\w-]{43}$/.test(token ?? "")) die("后端的回应读不懂");
-    console.log(`30 分钟内有效，只能用一次。打开后点「在这台设备登录」：\n${url}/desk/login#${token}`);
+    console.log(`24 小时内有效，只能用一次。从家里打开回话页，把地址里的 /desk 换成下面这一段：\n/desk#set.${token}`);
   },
   async "logout-all"() {
     await call("POST", "/admin/logout-all", {});
-    console.log("所有设备都退出了，没用过的登录链接也作废了。");
+    console.log("局域网登录过的都退出了。");
   },
   async delete(target) {
     if (!target) die("用法：delete <会话号或邮箱>");
@@ -237,5 +237,5 @@ const commands = {
 };
 
 const [command, ...args] = process.argv.slice(2);
-if (!Object.hasOwn(commands, command ?? "")) die("用法：new | pending | show <会话号> | reply <会话号> <看到第几条> <文件> | mail <会话号> <文件> | done <会话号> <看到第几条> | delete <会话号或邮箱> | draft <会话号> <看到第几条> <类别> <文件> | drafts | login | logout-all");
+if (!Object.hasOwn(commands, command ?? "")) die("用法：new | pending | show <会话号> | reply <会话号> <看到第几条> <文件> | mail <会话号> <文件> | done <会话号> <看到第几条> | delete <会话号或邮箱> | draft <会话号> <看到第几条> <类别> <文件> | drafts | set-password | logout-all");
 await commands[command](...args);

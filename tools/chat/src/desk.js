@@ -1,17 +1,19 @@
 // 回话页「半渡网站留言」：页面、登录、发送，还有给状态页的一行。
-// 二维码用 qrcode-generator（MIT，https://github.com/kazuhikoarase/qrcode-generator），在本机生成，不请求外面的服务。
-import qrcode from "qrcode-generator";
-import { APP_CSS, APP_JS, PAGE, LOGIN_PAGE } from "./desk-page.js";
-import { Reply, body, bump, find, hex, json, letter, mask, newToken, replyText, salted, sameKey, sha256 } from "./lib.js";
+// /desk 只给带对钥匙的转发程序用，钥匙在 index.js 里核。走到这里的请求，三个 X-Desk- 头可信。
+import { APP_CSS, APP_JS, PAGE } from "./desk-page.js";
+import { Reply, body, bump, find, hex, json, letter, mask, newToken, random, replyText, sameKey, sha256, today } from "./lib.js";
 
 const MINUTE = 60_000;
 const DAY = 86_400_000;
-const LINK_FOR = 30 * MINUTE; // 命令行给的登录链接
-const PHONE_LINK_FOR = 5 * MINUTE; // 二维码里的
-const DEVICE_FOR = 180 * DAY;
+const SET_FOR = DAY; // 设密码的链接
+const SESSION_FOR = DAY / 2; // 局域网登录最多管 12 小时
+const FAIL_WINDOW = 15 * MINUTE; // 这么久里错满 FAILS_IN_WINDOW 次，就再等这么久
+const FAILS_IN_WINDOW = 5;
+const FAILS_PER_DAY = 50; // 按北京时间分天
+// PBKDF2-SHA256 的圈数。免费版一次请求只有 10 毫秒算力，开发机上量到 2 万圈约 2.5 毫秒。圈数跟着密码存，改了不影响旧的
+const ROUNDS = 20_000;
 const LOCK_FOR = MINUTE; // 寄信最多等 8 秒。占位超过一分钟，当作那次已经断了
-const TRIES_PER_DAY = 20; // 一个来源每天试登录几次
-const COOKIE = "__Host-desk";
+const COOKIE = "bandu_desk"; // 家里是 http，用不了 Secure 和 __Host-
 
 const HEADERS = {
   "Content-Security-Policy":
@@ -26,27 +28,28 @@ const HEADERS = {
 const ASSETS = {
   "/desk": [PAGE, "text/html"],
   "/desk/": [PAGE, "text/html"],
-  "/desk/login": [LOGIN_PAGE, "text/html"],
   "/desk/app.js": [APP_JS, "text/javascript"],
   "/desk/app.css": [APP_CSS, "text/css"],
 };
 
 const digest = async (s) => hex(await sha256(s));
 
-/** 出一条一次性登录链接用的凭证。库里只存哈希 */
-export async function newLogin(env, lasts = LINK_FOR) {
+/** 出一条设密码链接里的凭证。只留最新的一条，库里只存哈希 */
+export async function newSetup(env) {
   const token = newToken();
-  await env.DB.prepare("INSERT INTO desk_logins (hash, expires_at) VALUES (?1, ?2)")
-    .bind(await digest(token), Date.now() + lasts)
-    .run();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM desk_setups"),
+    env.DB.prepare("INSERT INTO desk_setups (hash, expires_at) VALUES (?1, ?2)").bind(await digest(token), Date.now() + SET_FOR),
+  ]);
   return token;
 }
 
-export const logoutAll = (env) => env.DB.batch([env.DB.prepare("DELETE FROM desk_devices"), env.DB.prepare("DELETE FROM desk_logins")]);
+export const logoutAll = (env) => env.DB.prepare("DELETE FROM desk_sessions").run();
 
 export const sweep = (env, now) => [
-  env.DB.prepare("DELETE FROM desk_logins WHERE expires_at <= ?1").bind(now),
-  env.DB.prepare("DELETE FROM desk_devices WHERE expires_at <= ?1").bind(now),
+  env.DB.prepare("DELETE FROM desk_setups WHERE expires_at <= ?1").bind(now),
+  env.DB.prepare("DELETE FROM desk_sessions WHERE expires_at <= ?1").bind(now),
+  env.DB.prepare("DELETE FROM desk_fails WHERE at <= ?1").bind(now - 2 * DAY),
   env.DB.prepare("DELETE FROM desk_locks WHERE at <= ?1").bind(now - LOCK_FOR),
 ];
 
@@ -256,42 +259,113 @@ const cookie = (request) => new RegExp(`(?:^|;\\s*)${COOKIE}=([\\w-]{43})(?:;|$)
 async function loggedIn(request, env) {
   const token = cookie(request);
   return Boolean(
-    token && (await env.DB.prepare("SELECT 1 FROM desk_devices WHERE hash = ?1 AND expires_at > ?2").bind(await digest(token), Date.now()).first()),
+    token && (await env.DB.prepare("SELECT 1 FROM desk_sessions WHERE hash = ?1 AND expires_at > ?2").bind(await digest(token), Date.now()).first()),
   );
 }
 
-async function login(request, env) {
-  const now = Date.now();
-  const hash = await salted(env, now);
-  const source = await hash(request.headers.get("CF-Connecting-IP") ?? "");
-  if (!(await bump(env, now, `desk:${source}`, TRIES_PER_DAY))) throw new Reply(429, "今天试登录的次数太多了，明天再来。");
-  const { token } = await body(request);
-  // 删成了才算数：同一条链接两处同时点，只有一处登得上
-  const used =
-    typeof token === "string" &&
-    (await env.DB.prepare("DELETE FROM desk_logins WHERE hash = ?1 AND expires_at > ?2 RETURNING hash").bind(await digest(token), now).first());
-  if (!used) throw new Reply(401, "这条链接用过了，或者过期了。换一条新的。");
-  const device = newToken();
-  await env.DB.prepare("INSERT INTO desk_devices (hash, expires_at) VALUES (?1, ?2)").bind(await digest(device), now + DEVICE_FOR).run();
-  return json({ ok: true }, 200, {
-    ...HEADERS,
-    "Set-Cookie": `${COOKIE}=${device}; Path=/; Max-Age=${DEVICE_FOR / 1000}; HttpOnly; Secure; SameSite=Strict`,
-  });
+/** 密码只存这个：加盐的 PBKDF2，再用不在库里的 HASH_KEY 搅一道。只拿到库的人穷举不出密码 */
+async function scramble(env, password, salt, rounds) {
+  if (!env.HASH_KEY || env.HASH_KEY.length < 24) {
+    console.error("缺 HASH_KEY（至少 24 位），密码设不了也核不了");
+    throw new Reply(503, "后端没配好，暂时用不了密码。");
+  }
+  const bytes = (s) => new TextEncoder().encode(s);
+  const base = await crypto.subtle.importKey("raw", bytes(password), "PBKDF2", false, ["deriveBits"]);
+  const slow = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: bytes(salt), iterations: rounds }, base, 256);
+  const pepper = await crypto.subtle.importKey("raw", bytes(env.HASH_KEY), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(await crypto.subtle.sign("HMAC", pepper, slow));
 }
 
-async function phone(request, env) {
-  const url = `${new URL(request.url).origin}/desk/login#${await newLogin(env, PHONE_LINK_FOR)}`;
-  const code = qrcode(0, "M");
-  code.addData(url);
-  code.make();
-  const size = code.getModuleCount();
-  const rows = Array.from({ length: size }, (_, r) => Array.from({ length: size }, (_, c) => (code.isDark(r, c) ? "1" : "0")).join(""));
-  return { url, rows };
+const dayStart = (now) => Date.parse(`${today(now)}T00:00:00+08:00`);
+
+/** 现在还能错几次，要等多久 */
+async function limits(env, now) {
+  const start = dayStart(now);
+  const { results } = await env.DB.prepare("SELECT at FROM desk_fails WHERE at > ?1 ORDER BY at DESC")
+    .bind(Math.min(start - 1, now - 2 * FAIL_WINDOW))
+    .all();
+  const times = results.map((r) => r.at);
+  const daily = times.filter((at) => at >= start).length;
+  const recent = times.filter((at) => at > now - FAIL_WINDOW).length;
+  const locked = times.length >= FAILS_IN_WINDOW && times[0] - times[FAILS_IN_WINDOW - 1] < FAIL_WINDOW && times[0] > now - FAIL_WINDOW;
+  return {
+    left: Math.max(0, Math.min(FAILS_IN_WINDOW - recent, FAILS_PER_DAY - daily)),
+    wait: Math.max(locked ? times[0] + FAIL_WINDOW - now : 0, daily >= FAILS_PER_DAY ? start + DAY - now : 0),
+    spent: daily >= FAILS_PER_DAY,
+  };
+}
+
+function waiting({ wait, spent }) {
+  const minutes = Math.max(1, Math.ceil(wait / MINUTE));
+  const long = minutes < 60 ? `${minutes} 分钟` : `${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分钟`;
+  return `${spent ? `今天错满 ${FAILS_PER_DAY} 次了，` : ""}还要等 ${long}才能再试。`;
+}
+
+/**
+ * 试密码之前先记一次错，核对上了再划掉。这样同时试很多个也绕不过上限。
+ * 一条语句做完判断和记录。返回记下的编号，到了上限返回 null
+ */
+const reserve = (env, now) =>
+  env.DB.prepare(
+    "INSERT INTO desk_fails (at) SELECT ?1 WHERE (SELECT COUNT(*) FROM desk_fails WHERE at >= ?2) < ?3 AND NOT EXISTS (" +
+      "SELECT 1 FROM (SELECT MAX(at) AS newest, MIN(at) AS oldest, COUNT(*) AS n FROM (SELECT at FROM desk_fails ORDER BY at DESC LIMIT ?4)) " +
+      "WHERE n = ?4 AND newest - oldest < ?5 AND newest > ?1 - ?5) RETURNING id",
+  )
+    .bind(now, dayStart(now), FAILS_PER_DAY, FAILS_IN_WINDOW, FAIL_WINDOW)
+    .first();
+
+/** 局域网登录。密码不进日志、不进报错 */
+async function login(request, env) {
+  const { password } = await body(request);
+  const saved = await env.DB.prepare("SELECT salt, hash, rounds FROM desk_password WHERE id = 1").first();
+  if (!saved) throw new Reply(409, "还没设密码");
+  const now = Date.now();
+  const attempt = await reserve(env, now);
+  if (!attempt) throw new Reply(429, `错得太多了。${waiting(await limits(env, now))}`);
+  const given = typeof password === "string" && password.length <= 400 ? password : "";
+  if (!(await sameKey(await scramble(env, given, saved.salt, saved.rounds), saved.hash))) {
+    const state = await limits(env, now);
+    throw new Reply(401, `密码不对。${state.wait ? waiting(state) : `还能试 ${state.left} 次。`}`);
+  }
+  const session = newToken();
+  // 核对的这一会儿密码要是换了，旧密码不能再登上
+  const [, made] = await env.DB.batch([
+    env.DB.prepare("DELETE FROM desk_fails WHERE id = ?1").bind(attempt.id),
+    env.DB.prepare(
+      "INSERT INTO desk_sessions (hash, expires_at) SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM desk_password WHERE id = 1 AND hash = ?3) RETURNING hash",
+    ).bind(await digest(session), now + SESSION_FOR, saved.hash),
+  ]);
+  if (!made.results.length) throw new Reply(401, "密码刚换过，用新的登录。");
+  // 不给 Max-Age：关掉浏览器就没了。12 小时的上限记在库里
+  return json({ ok: true }, 200, { ...HEADERS, "Set-Cookie": `${COOKIE}=${session}; Path=/desk; HttpOnly; SameSite=Strict` });
+}
+
+/** 凭一次性链接设密码。存好的同时链接作废、局域网登录过的全部退出 */
+async function setPassword(request, env) {
+  const { token, password } = await body(request);
+  const now = Date.now();
+  const key = typeof token === "string" ? await digest(token) : "";
+  const LIVE = "SELECT 1 FROM desk_setups WHERE hash = ?1 AND expires_at > ?2";
+  const gone = () => new Reply(401, "这条链接用过了，或者过期了。换一条新的。");
+  if (!(await env.DB.prepare(LIVE).bind(key, now).first())) throw gone();
+  const length = typeof password === "string" ? [...password].length : 0;
+  if (length < 8 || length > 200) throw new Reply(400, "密码要 8 到 200 位。");
+  const salt = hex(random(16));
+  const hash = await scramble(env, password, salt, ROUNDS);
+  // 一批里的几条一起成、一起不成。删链接放最后，前两条靠它还在才动手
+  const [, , used] = await env.DB.batch([
+    env.DB.prepare(`INSERT OR REPLACE INTO desk_password (id, salt, hash, rounds, updated_at) SELECT 1, ?3, ?4, ?5, ?2 WHERE EXISTS (${LIVE})`)
+      .bind(key, now, salt, hash, ROUNDS),
+    env.DB.prepare(`DELETE FROM desk_sessions WHERE EXISTS (${LIVE})`).bind(key, now),
+    env.DB.prepare("DELETE FROM desk_setups WHERE hash = ?1 AND expires_at > ?2 RETURNING hash").bind(key, now),
+  ]);
+  if (!used.results.length) throw gone();
+  return { ok: true };
 }
 
 /** /desk 下面的全部请求。deliver 是真正发话、寄信的两个函数 */
 export async function desk(request, env, deliver) {
-  const { pathname, origin } = new URL(request.url);
+  const { pathname } = new URL(request.url);
   const answer = (data, status = 200) => json(data, status, HEADERS);
   try {
     if (request.method === "GET" && Object.hasOwn(ASSETS, pathname)) {
@@ -299,14 +373,20 @@ export async function desk(request, env, deliver) {
       return new Response(content, { headers: { ...HEADERS, "Content-Type": `${type}; charset=utf-8` } });
     }
     const route = `${request.method} ${pathname}`;
-    if (request.method === "POST" && request.headers.get("Origin") !== origin) return answer({ error: "不能从这里调用。" }, 403);
+    // 浏览器看到的源由转发程序给。后端自己的网址和它不是一个
+    const home = request.headers.get("X-Desk-Origin");
+    if (request.method === "POST" && !(home && request.headers.get("Origin") === home)) return answer({ error: "不能从这里调用。" }, 403);
     if (route === "POST /desk/api/login") return await login(request, env);
+    if (route === "POST /desk/api/set") return answer(await setPassword(request, env));
     if (!pathname.startsWith("/desk/api/")) return answer({ error: "没有这个页面。" }, 404);
-    if (!(await loggedIn(request, env))) return answer({ error: "这台设备还没登录" }, 401);
+    // tailnet 来的直接当登录过。别的值一律当局域网
+    if (request.headers.get("X-Desk-Way") !== "tailnet" && !(await loggedIn(request, env))) {
+      const password = Boolean(await env.DB.prepare("SELECT 1 FROM desk_password WHERE id = 1").first());
+      return answer({ error: "这台设备还没登录", password }, 401);
+    }
     if (route === "GET /desk/api/list") return answer(await list(env));
     if (route === "POST /desk/api/send") return answer(await send(request, env, deliver));
     if (route === "POST /desk/api/skip") return answer(await skip(request, env));
-    if (route === "POST /desk/api/phone") return answer(await phone(request, env));
     return answer({ error: "没有这个接口。" }, 404);
   } catch (error) {
     if (error instanceof Reply) return answer({ error: error.message }, error.status);
@@ -325,7 +405,7 @@ const lasted = (ms) => {
 
 /** 给状态页的一行。只有条数和时间，没有话、邮箱和会话号 */
 export async function status(request, env) {
-  const { pathname, origin } = new URL(request.url);
+  const { pathname } = new URL(request.url);
   const key = /^\/status\/([^/]+)\.json$/.exec(pathname)?.[1];
   if (request.method !== "GET" || !key || !(await sameKey(key, env.STATUS_KEY))) return json({ error: "没有这个接口。" }, 404);
   const now = Date.now();
@@ -347,7 +427,7 @@ export async function status(request, env) {
   const mine = waiting ? `${waiting} 条等您回，最久的等了 ${lasted(now - oldest)}` : "";
   const problem = late ? `${late} 条客人的话满 60 分钟，春卷还没看` : "";
   // 满 60 分钟的里面，最早那一句就是上面的 oldest
-  const problems = late ? [{ title: "客人的话没人看", detail: problem, since: iso(Math.min(...unseen.results.map((r) => r.at))), link: `${origin}/desk` }] : [];
+  const problems = late ? [{ title: "客人的话没人看", detail: problem, since: iso(Math.min(...unseen.results.map((r) => r.at))), link: "/desk" }] : [];
   return json({
     block: "inbox",
     updated_at: iso(now),
@@ -355,7 +435,8 @@ export async function status(request, env) {
     headline: [mine, problem].filter(Boolean).join("。其中 ") || "没有等您回的",
     summary: [],
     problems,
-    detail_url: `${origin}/desk`,
+    // 只给路径：后端自己的网址打不开这一页
+    detail_url: "/desk",
     data: { waiting_count: waiting, oldest_waiting_at: oldest === null ? null : iso(oldest) },
   });
 }

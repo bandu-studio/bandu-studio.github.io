@@ -4,7 +4,7 @@ import { execFile } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
+import { after, afterEach, before, beforeEach, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Miniflare, Response, convertV4MiniflareOptions } from "miniflare";
 import { APP_JS } from "../src/desk-page.js";
@@ -14,13 +14,19 @@ const BUNDLE = read("../dist/index.js");
 const statements = (sql) => sql.replace(/--.*$/gm, "").split(";").map((s) => s.trim()).filter(Boolean);
 const SCHEMA = statements(read("../schema.sql"));
 const UPGRADE = statements(read("../upgrade-desk.sql"));
+const GATED = statements(read("../upgrade-gate.sql"));
 /** 加回话页以前的表 */
-const OLD = SCHEMA.filter((s) => !UPGRADE.includes(s));
+const OLD = SCHEMA.filter((s) => !UPGRADE.includes(s) && !GATED.includes(s));
 
 const HOME = "https://chat.example.com";
 const SITE = "https://bandu.studio";
 const KEY = "test-admin-key-0123456789abcdef";
 const STATUS = "test-status-key-0123456789abcde";
+const GATE = "test-gate-key-0123456789abcdefgh";
+const HOUSE = "http://desk.example.test:8000"; // 编的：浏览器在家里看到的源
+const PASSWORD = "test pass 密码 1";
+/** 转发程序加的三个头 */
+const via = (way, key = GATE) => ({ "X-Desk-Key": key, "X-Desk-Way": way, "X-Desk-Origin": HOUSE });
 const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)";
 const MINUTE = 60_000;
 
@@ -35,7 +41,11 @@ async function start({ vars = {}, schema = SCHEMA, port, onWake } = {}) {
       cf: false,
       ...(port !== undefined && { host: "127.0.0.1", port }),
       d1Databases: ["DB"],
-      bindings: { ADMIN_KEY: KEY, HASH_KEY: "test-hash-key-0123456789abcdefg", STATUS_KEY: STATUS, RESEND_API_KEY: "re_test", MAIL_FROM: "chat@example.com", ...vars },
+      // 值是 undefined 的当作没配
+      bindings: Object.fromEntries(
+        Object.entries({ ADMIN_KEY: KEY, HASH_KEY: "test-hash-key-0123456789abcdefg", STATUS_KEY: STATUS, GATE_KEY: GATE, RESEND_API_KEY: "re_test", MAIL_FROM: "chat@example.com", ...vars })
+          .filter(([, v]) => v !== undefined),
+      ),
       async outboundService(request) {
         const { hostname } = new URL(request.url);
         if (hostname === "wake.example.com" && onWake) {
@@ -74,18 +84,23 @@ async function start({ vars = {}, schema = SCHEMA, port, onWake } = {}) {
     const last = async () => (await db.prepare("SELECT MAX(seq) AS n FROM messages WHERE conversation_id = ?1").bind(id).first()).n ?? 0;
     return { token, id, say, last };
   }
-  /** 登录一台设备 */
-  async function device(ip = "198.51.100.7") {
-    const { token } = (await admin("POST", "/admin/login", {})).data;
-    const r = await call("POST", "/desk/api/login", { body: { token }, ip });
+  /** 经转发程序来的请求。way 是 lan 或 tailnet */
+  const home = (method, path, { way = "lan", headers = {}, origin = method === "POST" ? HOUSE : null, ...rest } = {}) =>
+    call(method, path, { ...rest, origin, headers: { ...via(way), ...headers } });
+  const setup = async () => (await admin("POST", "/admin/set-password", {})).data.token;
+  const setPassword = async (password = PASSWORD, way = "lan") => home("POST", "/desk/api/set", { way, body: { token: await setup(), password } });
+  const enter = (password = PASSWORD, more = {}) => home("POST", "/desk/api/login", { body: { password }, ...more });
+  /** 局域网里登录一台设备。还没设密码就先设 */
+  async function device() {
+    if (!(await db.prepare("SELECT 1 FROM desk_password").first())) assert.equal((await setPassword()).status, 200);
+    const r = await enter();
     assert.equal(r.status, 200, JSON.stringify(r.data));
     const headers = { Cookie: r.headers.get("Set-Cookie").split(";")[0] };
     return {
       headers,
-      list: async () => (await call("GET", "/desk/api/list", { headers, origin: null })).data,
-      send: (body) => call("POST", "/desk/api/send", { headers, body }),
-      skip: (body) => call("POST", "/desk/api/skip", { headers, body }),
-      phone: () => call("POST", "/desk/api/phone", { headers, body: {} }),
+      list: async () => (await home("GET", "/desk/api/list", { headers })).data,
+      send: (body) => home("POST", "/desk/api/send", { headers, body }),
+      skip: (body) => home("POST", "/desk/api/skip", { headers, body }),
     };
   }
   const draft = async (g, text, extra = {}) => {
@@ -101,18 +116,51 @@ async function start({ vars = {}, schema = SCHEMA, port, onWake } = {}) {
   };
   const ours = (g) => all(`SELECT text, mail FROM messages WHERE conversation_id = '${g.id}' AND role = 'us' ORDER BY seq`);
   const todo = (g) => all(`SELECT text FROM messages WHERE conversation_id = '${g.id}' AND role = 'guest' AND handled = 0 ORDER BY seq`).then((r) => r.map((m) => m.text));
-  return { mf, db, call, admin, guest, device, draft, all, click, ours, todo, seen, hook };
+  return { mf, db, call, home, setup, setPassword, enter, admin, guest, device, draft, all, click, ours, todo, seen, hook };
 }
 
-describe("登录和页面", () => {
+describe("进门和登录", () => {
   let w;
   before(async () => (w = await start()));
   after(() => w.mf.dispose());
 
-  test("页面带严的安全头；没登录拿不到任何数据", async () => {
+  const PATHS = [
+    ["GET", "/desk"], ["GET", "/desk/"], ["GET", "/desk/app.js"], ["GET", "/desk/app.css"], ["GET", "/desk/login"], ["GET", "/desk/nothing"],
+    ["GET", "/desk/api/list"], ["POST", "/desk/api/login"], ["POST", "/desk/api/set"], ["POST", "/desk/api/send"], ["POST", "/desk/api/skip"], ["OPTIONS", "/desk"],
+  ];
+  const shape = (r) => [r.status, r.data, [...r.headers].filter(([k]) => !["date", "content-length"].includes(k)).sort()];
+
+  /** 这些头进不了门：回的和不存在的路径一模一样 */
+  async function shut(world, headers, label) {
+    for (const origin of [null, HOUSE, HOME, SITE]) {
+      for (const [method, path] of PATHS) {
+        const ask = (p) => world.call(method, p, { origin, headers, body: method === "POST" ? { password: PASSWORD } : undefined });
+        const r = await ask(path);
+        assert.deepEqual(shape(r), shape(await ask("/no-such-page")), `${label} ${method} ${path} ${origin}`);
+        assert.deepEqual([r.status, r.data], [404, { error: "没有这个接口。" }], `${label} ${method} ${path} ${origin}`);
+      }
+    }
+  }
+
+  test("没钥匙、错钥匙、自己伪造三个头但钥匙不对：一律 404", async () => {
+    await w.device();
+    await shut(w, {}, "没钥匙");
+    await shut(w, { "X-Desk-Way": "tailnet", "X-Desk-Origin": HOUSE }, "伪造来路");
+    for (const key of ["", "x", `${GATE}x`, GATE.slice(1), KEY]) await shut(w, via("tailnet", key), `错钥匙 ${key}`);
+  });
+
+  test("GATE_KEY 没配或不到 24 位：带什么都 404", async () => {
+    for (const GATE_KEY of [undefined, "", "a".repeat(23)]) {
+      const bare = await start({ vars: { GATE_KEY } });
+      await shut(bare, via("tailnet", GATE_KEY ?? GATE), `GATE_KEY=${GATE_KEY}`);
+      await bare.mf.dispose();
+    }
+  });
+
+  test("页面带严的安全头；局域网没登录拿不到任何数据", async () => {
     await w.guest("secret@example.com", "悄悄话");
-    for (const path of ["/desk", "/desk/", "/desk/login", "/desk/app.js", "/desk/app.css"]) {
-      const r = await w.call("GET", path, { origin: null });
+    for (const path of ["/desk", "/desk/", "/desk/app.js", "/desk/app.css"]) {
+      const r = await w.home("GET", path);
       assert.equal(r.status, 200, path);
       const csp = r.headers.get("Content-Security-Policy");
       assert.match(csp, /default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'/);
@@ -124,91 +172,162 @@ describe("登录和页面", () => {
       assert.equal(r.headers.get("Access-Control-Allow-Origin"), null);
       assert.ok(!/悄悄话|secret/.test(r.data), path);
     }
-    const page = (await w.call("GET", "/desk", { origin: null })).data;
+    const page = (await w.home("GET", "/desk")).data;
     assert.ok(page.includes("<title>半渡网站留言</title>") && page.includes('content="noindex, nofollow"'));
-    for (const headers of [{}, { Cookie: `__Host-desk=${"A".repeat(43)}` }, { Cookie: "__Host-desk=abc" }]) {
-      for (const [method, path] of [["GET", "/desk/api/list"], ["POST", "/desk/api/send"], ["POST", "/desk/api/skip"], ["POST", "/desk/api/phone"]]) {
-        const r = await w.call(method, path, { headers, body: method === "POST" ? {} : undefined });
-        assert.deepEqual([r.status, r.data], [401, { error: "这台设备还没登录" }], path);
+    assert.ok(page.includes('autocomplete="current-password"') && page.includes('autocomplete="new-password"') && page.includes('autocomplete="username"'));
+    for (const headers of [{}, { Cookie: `bandu_desk=${"A".repeat(43)}` }, { Cookie: "bandu_desk=abc" }]) {
+      for (const [method, path] of [["GET", "/desk/api/list"], ["POST", "/desk/api/send"], ["POST", "/desk/api/skip"]]) {
+        const r = await w.home(method, path, { headers, body: method === "POST" ? {} : undefined });
+        assert.deepEqual([r.status, r.data], [401, { error: "这台设备还没登录", password: true }], path);
       }
     }
   });
 
-  test("页面脚本能解析，不拼 HTML", () => {
+  test("tailnet 直接进；way 写怪值都当局域网", async () => {
+    assert.equal((await w.home("GET", "/desk/api/list", { way: "tailnet" })).status, 200);
+    for (const way of ["lan", "", "TAILNET", "tailnet2", "tailnet, lan", "lan, tailnet", "wan"]) {
+      assert.equal((await w.home("GET", "/desk/api/list", { way })).status, 401, way);
+    }
+    const bare = { "X-Desk-Key": GATE, "X-Desk-Origin": HOUSE };
+    assert.equal((await w.call("GET", "/desk/api/list", { headers: bare, origin: null })).status, 401, "没带 way");
+  });
+
+  test("页面脚本能解析，不拼 HTML，不用只有 https 才给的接口", () => {
     new Function(APP_JS);
     assert.doesNotMatch(APP_JS, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/);
+    assert.doesNotMatch(APP_JS, /crypto\.|navigator\.|isSecureContext|serviceWorker/);
   });
 
-  test("一次性链接：打开不算用掉，点了才算，只能用一次，库里只存哈希", async () => {
-    const { token } = (await w.admin("POST", "/admin/login", {})).data;
-    assert.match(token, /^[\w-]{43}$/);
-    await w.call("GET", "/desk/login", { origin: null });
-    await w.call("GET", "/desk/login", { origin: null });
-    const [a, b] = await Promise.all([1, 2].map(() => w.call("POST", "/desk/api/login", { body: { token } })));
-    assert.deepEqual([a.status, b.status].sort(), [200, 401], "两处同时点，只有一处登得上");
-    const set = (a.status === 200 ? a : b).headers.get("Set-Cookie");
-    assert.match(set, /^__Host-desk=[\w-]{43}; Path=\/; Max-Age=15552000; HttpOnly; Secure; SameSite=Strict$/);
+  test("局域网登录：cookie 关浏览器就没，库里只存哈希，12 小时到期", async () => {
+    await w.device();
+    const r = await w.enter();
+    const set = r.headers.get("Set-Cookie");
+    assert.match(set, /^bandu_desk=[\w-]{43}; Path=\/desk; HttpOnly; SameSite=Strict$/);
     const cookie = set.split(";")[0];
-    assert.equal((await w.call("GET", "/desk/api/list", { headers: { Cookie: `other=1; ${cookie}` } })).status, 200);
-    const stored = JSON.stringify([await w.all("SELECT * FROM desk_devices"), await w.all("SELECT * FROM desk_logins")]);
-    assert.ok(!stored.includes(token) && !stored.includes(cookie.split("=")[1]));
-    assert.equal((await w.call("POST", "/desk/api/login", { body: { token } })).status, 401);
+    const list = () => w.home("GET", "/desk/api/list", { headers: { Cookie: `other=1; ${cookie}` } });
+    assert.equal((await list()).status, 200);
+    const stored = JSON.stringify([await w.all("SELECT * FROM desk_sessions"), await w.all("SELECT * FROM desk_password")]);
+    assert.ok(!stored.includes(cookie.split("=")[1]) && !stored.includes(PASSWORD));
+    const [{ expires_at }] = await w.all("SELECT MAX(expires_at) AS expires_at FROM desk_sessions");
+    assert.ok(Math.abs(expires_at - Date.now() - 720 * MINUTE) < MINUTE);
+    await w.db.prepare("UPDATE desk_sessions SET expires_at = ?1").bind(Date.now() - 1).run();
+    assert.equal((await list()).status, 401);
   });
 
-  test("链接 30 分钟过期；设备 180 天过期", async () => {
-    const { token } = (await w.admin("POST", "/admin/login", {})).data;
-    const { expires_at } = (await w.all("SELECT expires_at FROM desk_logins"))[0];
-    assert.ok(Math.abs(expires_at - Date.now() - 30 * MINUTE) < MINUTE);
-    await w.db.prepare("UPDATE desk_logins SET expires_at = ?1").bind(Date.now() - 1).run();
-    assert.equal((await w.call("POST", "/desk/api/login", { body: { token } })).status, 401);
+  test("改数据的接口核 Origin，要等于 X-Desk-Origin", async () => {
     const d = await w.device();
-    await w.db.prepare("UPDATE desk_devices SET expires_at = ?1").bind(Date.now() - 1).run();
-    assert.equal((await w.call("GET", "/desk/api/list", { headers: d.headers })).status, 401);
-  });
-
-  test("改数据的接口核 Origin", async () => {
-    const d = await w.device();
-    const { token } = (await w.admin("POST", "/admin/login", {})).data;
-    for (const origin of [null, "null", SITE, "https://evil.example.com"]) {
-      for (const path of ["/desk/api/login", "/desk/api/send", "/desk/api/skip", "/desk/api/phone"]) {
-        assert.equal((await w.call("POST", path, { headers: d.headers, origin, body: { token } })).status, 403, `${path} ${origin}`);
+    const token = await w.setup();
+    const body = { token, password: PASSWORD };
+    for (const origin of [null, "null", SITE, HOME, `${HOUSE}1`, "https://desk.example.test:8000", "https://evil.example.com"]) {
+      for (const path of ["/desk/api/login", "/desk/api/set", "/desk/api/send", "/desk/api/skip"]) {
+        for (const way of ["lan", "tailnet"]) assert.equal((await w.home("POST", path, { way, headers: d.headers, origin, body })).status, 403, `${path} ${origin}`);
       }
     }
-    assert.equal((await w.call("POST", "/desk/api/login", { body: { token } })).status, 200, "上面那些没把链接用掉");
+    const noHome = { "X-Desk-Key": GATE, "X-Desk-Way": "tailnet" };
+    assert.equal((await w.call("POST", "/desk/api/set", { headers: noHome, origin: HOME, body })).status, 403, "没带 X-Desk-Origin");
+    assert.equal((await w.home("POST", "/desk/api/set", { body })).status, 200, "上面那些没把链接用掉");
   });
 
-  test("给手机登录：二维码里是一条新的链接，5 分钟有效", async () => {
-    const d = await w.device();
-    const r = await d.phone();
-    assert.equal(r.status, 200);
-    assert.match(r.data.url, /^https:\/\/chat\.example\.com\/desk\/login#[\w-]{43}$/);
-    assert.ok(r.data.rows.length >= 21 && r.data.rows.every((row) => row.length === r.data.rows.length && /^[01]+$/.test(row)));
-    const { expires_at } = (await w.all("SELECT MAX(expires_at) AS expires_at FROM desk_logins"))[0];
-    assert.ok(Math.abs(expires_at - Date.now() - 5 * MINUTE) < MINUTE);
-    assert.equal((await w.call("POST", "/desk/api/login", { body: { token: r.data.url.split("#")[1] } })).status, 200);
+  test("设密码：链接只能用一次、会过期、只认最新那条，两种来路都能设", async () => {
+    const fresh = await start();
+    assert.deepEqual((await fresh.home("GET", "/desk/api/list")).data, { error: "这台设备还没登录", password: false });
+    assert.deepEqual([(await fresh.enter()).status, (await fresh.enter()).data], [409, { error: "还没设密码" }]);
+    const set = (token, password, way) => fresh.home("POST", "/desk/api/set", { way, body: { token, password } });
+    const old = await fresh.setup();
+    const token = await fresh.setup();
+    assert.equal((await set(old, PASSWORD)).status, 401, "重跑命令后旧链接作废");
+    for (const bad of ["", "1234567", "字".repeat(201), 12345678, null]) assert.equal((await set(token, bad)).status, 400, String(bad));
+    for (const bad of ["", "A".repeat(43), 5]) assert.equal((await set(bad, PASSWORD)).status, 401);
+    assert.equal((await set(token, "字".repeat(8))).status, 200);
+    assert.equal((await set(token, "another password")).status, 401, "用过就作废");
+    assert.equal((await fresh.enter("字".repeat(8))).status, 200);
+    const late = await fresh.setup();
+    const [{ expires_at }] = await fresh.all("SELECT expires_at FROM desk_setups");
+    assert.ok(Math.abs(expires_at - Date.now() - 1440 * MINUTE) < MINUTE);
+    await fresh.db.prepare("UPDATE desk_setups SET expires_at = ?1").bind(Date.now() - 1).run();
+    assert.equal((await set(late, "another password")).status, 401, "过期");
+    const two = await fresh.setup();
+    const both = await Promise.all(["first password", "second password"].map((p) => set(two, p, "tailnet")));
+    assert.deepEqual(both.map((r) => r.status).sort(), [200, 401], "同时存，只有一处算数");
+    await (await fresh.mf.getWorker()).scheduled({ cron: "*/10 * * * *" });
+    await fresh.mf.dispose();
   });
 
-  test("logout-all：设备全退出，没用过的链接也作废", async () => {
+  test("重设：存好以前旧的照用，存好以后局域网登录过的全退出", async () => {
     const d = await w.device();
-    const { token } = (await w.admin("POST", "/admin/login", {})).data;
+    const token = await w.setup();
+    assert.equal((await w.enter()).status, 200, "新的存好以前旧密码照用");
+    assert.equal((await d.list()).waiting.length >= 0, true);
+    assert.equal((await w.home("POST", "/desk/api/set", { body: { token, password: "a new password" } })).status, 200);
+    assert.equal((await w.home("GET", "/desk/api/list", { headers: d.headers })).status, 401);
+    assert.equal((await w.enter()).status, 401);
+    assert.equal((await w.enter("a new password")).status, 200);
+    assert.equal((await w.setPassword(PASSWORD, "tailnet")).status, 200);
+  });
+
+  test("logout-all：局域网登录过的全退出，tailnet 照进", async () => {
+    const d = await w.device();
     assert.equal((await w.admin("POST", "/admin/logout-all", {})).status, 200);
-    assert.equal((await w.call("GET", "/desk/api/list", { headers: d.headers })).status, 401);
-    assert.equal((await w.call("POST", "/desk/api/login", { body: { token } })).status, 401);
-  });
-
-  test("登录试太多次要限住，按来源算", async () => {
-    const from = { ip: "192.0.2.200", body: { token: "A".repeat(43) } };
-    for (let i = 0; i < 20; i++) assert.equal((await w.call("POST", "/desk/api/login", from)).status, 401);
-    const { token } = (await w.admin("POST", "/admin/login", {})).data;
-    assert.equal((await w.call("POST", "/desk/api/login", { ...from, body: { token } })).status, 429);
-    assert.equal((await w.call("POST", "/desk/api/login", { ip: "192.0.2.201", body: { token } })).status, 200);
+    assert.equal((await w.home("GET", "/desk/api/list", { headers: d.headers })).status, 401);
+    assert.equal((await w.home("GET", "/desk/api/list", { way: "tailnet" })).status, 200);
   });
 
   test("拉黑的那一层，/desk 和 /status 也过", async () => {
     for (const path of ["/desk", "/desk/api/list", `/status/${STATUS}.json`]) {
-      const r = await w.call("GET", path, { asn: 399358 });
+      const r = await w.call("GET", path, { asn: 399358, headers: via("tailnet") });
       assert.deepEqual([r.status, r.data], [403, "对方是邪恶的公司，禁止访问"], path);
     }
+  });
+});
+
+describe("密码输错", () => {
+  let w;
+  const WRONG = "not the password";
+  beforeEach(async () => {
+    w = await start();
+    assert.equal((await w.setPassword()).status, 200);
+  });
+  afterEach(() => w.mf.dispose());
+  /** 把记下的错往前挪，当作过了这么久 */
+  const pass = (minutes) => w.db.prepare("UPDATE desk_fails SET at = at - ?1").bind(minutes * MINUTE).run();
+
+  test("15 分钟内错 5 次就等 15 分钟，写明还能试几次、要等多久；tailnet 不受影响", async () => {
+    const d = await w.device();
+    for (const left of [4, 3, 2, 1]) {
+      const r = await w.enter(WRONG);
+      assert.deepEqual([r.status, r.data.error], [401, `密码不对。还能试 ${left} 次。`]);
+    }
+    assert.deepEqual((await w.enter(WRONG)).data, { error: "密码不对。还要等 15 分钟才能再试。" });
+    const locked = await w.enter();
+    assert.deepEqual([locked.status, locked.data.error], [429, "错得太多了。还要等 15 分钟才能再试。"], "对的密码这时也不认");
+    assert.equal((await w.enter(PASSWORD, { ip: "192.0.2.9" })).status, 429, "换个来源也一样");
+    assert.equal((await w.home("GET", "/desk/api/list", { way: "tailnet" })).status, 200);
+    assert.equal((await w.home("GET", "/desk/api/list", { headers: d.headers })).status, 200, "登录过的照用");
+    await pass(14);
+    assert.match((await w.enter()).data.error, /还要等 1 分钟/);
+    await pass(1.1);
+    assert.equal((await w.enter()).status, 200);
+    assert.equal((await w.enter(WRONG)).data.error, "密码不对。还能试 4 次。", "等完从头数");
+    assert.equal((await w.all("SELECT * FROM desk_fails")).length, 6, "登上的那次不记");
+  });
+
+  test("同时试很多个，也只认 5 次", async () => {
+    const all = await Promise.all(Array.from({ length: 12 }, () => w.enter(WRONG)));
+    assert.deepEqual(all.map((r) => r.status).sort(), [...Array(5).fill(401), ...Array(7).fill(429)]);
+    assert.equal((await w.all("SELECT * FROM desk_fails")).length, 5);
+  });
+
+  test("每天最多错 50 次", async () => {
+    const midnight = Date.parse(`${new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10)}T00:00:00+08:00`);
+    // 记 49 次今天的错，每隔 20 分钟一次，碰不到「15 分钟 5 次」那条。什么时刻跑都一样
+    await w.db.batch(Array.from({ length: 49 }, (_, i) => w.db.prepare("INSERT INTO desk_fails (at) VALUES (?1)").bind(midnight + i * 20 * MINUTE)));
+    assert.match((await w.enter(WRONG)).data.error, /^密码不对。今天错满 50 次了，还要等 /, "第 50 次");
+    const r = await w.enter();
+    assert.equal(r.status, 429);
+    assert.match(r.data.error, /今天错满 50 次了，还要等 .*(小时|分钟)/);
+    assert.equal((await w.home("GET", "/desk/api/list", { way: "tailnet" })).status, 200);
+    await pass(2 * 1440);
+    assert.equal((await w.enter()).status, 200, "换一天重新算");
   });
 });
 
@@ -217,7 +336,7 @@ describe("稿子和发送", () => {
   before(async () => {
     w = await start();
     d = await w.device();
-    other = await w.device("198.51.100.8");
+    other = await w.device();
   });
   after(() => w.mf.dispose());
   const waiting = (g) => d.list().then((p) => p.waiting.find((i) => i.conversation === g.id));
@@ -505,7 +624,7 @@ describe("给状态页的一行", () => {
     const zero = await read();
     assert.deepEqual(
       [zero.block, zero.state, zero.headline, zero.data, zero.summary, zero.problems, zero.detail_url],
-      ["inbox", "ok", "没有等您回的", { waiting_count: 0, oldest_waiting_at: null }, [], [], `${HOME}/desk`],
+      ["inbox", "ok", "没有等您回的", { waiting_count: 0, oldest_waiting_at: null }, [], [], "/desk"],
     );
     near(zero.updated_at, 0);
 
@@ -532,7 +651,7 @@ describe("给状态页的一行", () => {
     assert.equal(now.problems.length, 1);
     const [problem] = now.problems;
     assert.deepEqual(Object.keys(problem), ["title", "detail", "since", "link"]);
-    assert.deepEqual([problem.title, problem.detail, problem.link], ["客人的话没人看", "1 条客人的话满 60 分钟，春卷还没看", `${HOME}/desk`]);
+    assert.deepEqual([problem.title, problem.detail, problem.link], ["客人的话没人看", "1 条客人的话满 60 分钟，春卷还没看", "/desk"]);
     near(problem.since, 61);
     assert.equal(now.headline, "2 条等您回，最久的等了 1 小时。其中 1 条客人的话满 60 分钟，春卷还没看");
     assert.ok(!/悄悄话|稿子里|secret|@|\*\*\*/.test(JSON.stringify(now)));
@@ -544,14 +663,15 @@ describe("旧库升级", () => {
   test("升级那一份就是 schema.sql 里新加的部分，只建不删", () => {
     assert.ok(UPGRADE.every((s) => SCHEMA.includes(s)));
     assert.ok(UPGRADE.every((s) => /^CREATE (TABLE|UNIQUE INDEX|INDEX) IF NOT EXISTS /.test(s)));
-    assert.equal(OLD.length + UPGRADE.length, SCHEMA.length);
+    assert.equal(OLD.length + UPGRADE.length + GATED.length, SCHEMA.length);
+    assert.ok(GATED.every((s) => SCHEMA.includes(s) && /^CREATE TABLE IF NOT EXISTS /.test(s)));
   });
 
   test("旧表里有数据，跑两遍升级，原来的话都在，能拟稿能发", async () => {
     const w = await start({ schema: OLD });
     const g = await w.guest("old@example.com", "升级以前说的话");
     const before = await w.all("SELECT * FROM messages ORDER BY seq");
-    for (const sql of [...UPGRADE, ...UPGRADE]) await w.db.prepare(sql).run();
+    for (const sql of [...UPGRADE, ...UPGRADE, ...GATED, ...GATED]) await w.db.prepare(sql).run();
     assert.deepEqual(await w.all("SELECT * FROM messages ORDER BY seq"), before);
     const d = await w.device();
     await w.draft(g, "升级以后回的");
@@ -581,7 +701,7 @@ describe("命令行：拟稿和登录，连真后端", () => {
     rmSync(home, { recursive: true, force: true });
   });
 
-  test("draft、drafts、login、logout-all", async () => {
+  test("draft、drafts、set-password、logout-all", async () => {
     const g = await w.guest("cli@example.com", "问价");
     const file = join(home, "draft.txt");
     assert.match((await run("drafts")).stdout, /没有稿子/);
@@ -599,9 +719,14 @@ describe("命令行：拟稿和登录，连真后端", () => {
     writeFileSync(file, "只有一行");
     assert.match((await run("draft", g.id, "1", "寄信", file)).stderr, /正文空着/);
 
-    const link = (await run("login")).stdout;
-    assert.match(link, new RegExp(`${url}/desk/login#[\\w-]{43}\\n`));
+    const printed = (await run("set-password")).stdout;
+    assert.match(printed, /\n\/desk#set\.[\w-]{43}\n$/);
+    assert.ok(!printed.includes("http"), "只打路径");
+    const token = printed.trim().split("#set.")[1];
+    assert.equal((await w.home("POST", "/desk/api/set", { body: { token, password: PASSWORD } })).status, 200);
+    assert.equal((await run("login")).code, 1, "旧命令没有了");
+    assert.equal((await w.enter()).status, 200);
     assert.match((await run("logout-all")).stdout, /都退出了/);
-    assert.equal((await w.all("SELECT * FROM desk_logins")).length, 0);
+    assert.equal((await w.all("SELECT * FROM desk_sessions")).length, 0);
   });
 });
