@@ -35,6 +35,13 @@ const origin = (env) => env.ALLOWED_ORIGIN || "https://bandu.studio";
 const number = (v, fallback) => (/^\d+$/.test(String(v ?? "")) ? Number(v) : fallback);
 const bearer = (request) => /^Bearer (\S+)$/.exec(request.headers.get("Authorization") ?? "")?.[1] ?? "";
 
+/** 给网页看的邮箱：@ 前面留头两个字（只有一两个字的留一个），后面固定三个星。完整邮箱不回给网页。 */
+function mask(email) {
+  const at = email.lastIndexOf("@");
+  const name = [...email.slice(0, at)];
+  return `${name.slice(0, name.length > 2 ? 2 : 1).join("")}***${email.slice(at)}`;
+}
+
 async function body(request) {
   const chunks = [];
   let size = 0;
@@ -205,7 +212,7 @@ const guest = {
     )
       .bind(conversation.id, after)
       .all();
-    return { messages: results };
+    return { email: mask(conversation.email), messages: results };
   },
 
   "POST /forget": async (request, env) => {
@@ -277,7 +284,14 @@ const admin = {
     )
       .bind(c.id)
       .all();
-    return { conversation: c.id, email: c.email, created_at: c.created_at, messages: results };
+    // 同一个邮箱以前开过的会话，给我们认人用。没说过话的不算。客人那边看不到这个
+    const { results: visits } = await env.DB.prepare(
+      "SELECT id AS conversation, updated_at AS last FROM conversations o WHERE email = ?1 AND id != ?2 AND created_at <= ?3 " +
+        "AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = o.id) ORDER BY updated_at DESC LIMIT 5",
+    )
+      .bind(c.email, c.id, c.created_at)
+      .all();
+    return { conversation: c.id, email: c.email, created_at: c.created_at, visits, messages: results };
   },
 
   "POST /admin/reply": async (request, env) => {

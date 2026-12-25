@@ -13,11 +13,14 @@
   var dir = parts[1], version = parts[2] || '';
 
   var KEY = 'bandu-chat', SEEN = 'bandu-chat-seen';
+  var EMAIL = 'bandu-chat-email';        // 上次填的邮箱，只存在访客自己的浏览器里
+  var LOST = 'bandu-chat-lost';          // 会话在后端没有了，下次填邮箱时先填好上次那个
   var TIMEOUT = 8000;                    // 后端这么久没回就算连不上
   var OPEN = 5000, CLOSED = 30000;       // 多久取一次：窗口开着，窗口关着
   var GAP = 5 * 60000;                   // 两条隔这么久以上才标时间
-  var GREETING = '你好，我是春卷，一个 AI。想聊什么直接说，常见的事我当场答，别的旅人看过再回你。';
-  var ASK = '留个邮箱吧。你关了窗口，回话也能寄到。';
+  var HELLO = '你好，我是春卷，一个 AI。先留个邮箱，我们就开始聊。你关了窗口，回话也能寄到。';
+  var GO = '想聊什么直接说，常见的事我当场答，别的旅人看过再回你。';
+  var SUB = '常见的事当场答';
   var OFFLINE = '现在连不上，先去平台上给「半渡旅人」发私信。';
   var WHO = { guest: '我', auto: '春卷', us: '半渡旅人' };
 
@@ -28,6 +31,8 @@
   var last = 0, turn = 0;                // turn：换了会话以后，路上的旧回应不再理
   var timer = 0, delay = OPEN, polling = false, again = false;
   var shown = false, asking = false, sending = false, lastAt = 0;
+  var masked = '';                       // 后端给的遮过的邮箱
+  var back = null;                       // 点了「换一个」，还能退回去的那一次
   var waiting = [];                      // 已经显示、后端还没确认的几条
   var opener = null, scrollTop = 0, composing = false;
 
@@ -79,7 +84,14 @@
   var head = el('div', 'bchat-head');
   var title = el('div', 'bchat-title');
   title.appendChild(attrs(el('strong', '', '春卷'), { id: 'bchat-name' }));
-  title.appendChild(el('span', '', '常见的事当场答'));
+  var sub = el('div', 'bchat-sub');
+  var subText = el('span', '', SUB);
+  var change = el('button', 'bchat-change', '换一个');
+  change.type = 'button';
+  change.hidden = true;
+  sub.appendChild(subText);
+  sub.appendChild(change);
+  title.appendChild(sub);
   var close = button('bchat-close', '关闭', 'M6 6l12 12M18 6L6 18');
   head.appendChild(avatar('bchat-face'));
   head.appendChild(title);
@@ -101,10 +113,13 @@
   var mail = attrs(el('form', 'bchat-mail'), { novalidate: '' });
   mail.hidden = true;
   var email = attrs(el('input'), { type: 'email', placeholder: '你的邮箱', 'aria-label': '你的邮箱', autocomplete: 'email', maxlength: '254' });
-  var mailSend = el('button', 'bchat-mail-send', '发送');
+  var mailSend = el('button', 'bchat-mail-send', '开始聊');
   mailSend.type = 'submit';
   mail.appendChild(email);
   mail.appendChild(mailSend);
+  var undo = el('button', 'bchat-undo');
+  undo.type = 'button';
+  undo.hidden = true;
 
   var note = attrs(el('p', 'bchat-note'), { role: 'alert' });
   note.hidden = true;
@@ -113,6 +128,7 @@
   foot.appendChild(note);
   foot.appendChild(compose);
   foot.appendChild(mail);
+  foot.appendChild(undo);
   panel.appendChild(head);
   panel.appendChild(banner);
   panel.appendChild(body);
@@ -190,11 +206,18 @@
     bottom();
   }
 
-  function greet() {
+  function greet(text) {
     log.textContent = '';
-    log.appendChild(bubble('auto', GREETING));
+    log.appendChild(bubble('auto', text));
     waiting = [];
     lastAt = 0;
+  }
+
+  // 窗头那行小字：认出来了就写是谁，没有就写原来那句
+  function who(address) {
+    masked = address;
+    subText.textContent = address ? '正在用 ' + address + ' 聊' : SUB;
+    change.hidden = !address;
   }
 
   // ── 提示 ──
@@ -265,6 +288,7 @@
       }
       if (r.status === 200) {
         keepBottom(function () { banner.hidden = true; });
+        if (r.data.email) who(r.data.email);
         store(KEY, token);
         previous = '';
         var stick = atBottom();
@@ -295,36 +319,58 @@
     asking = on;
     mail.hidden = !on;
     compose.hidden = on;
+    undo.hidden = !(on && back);
+    if (back) undo.textContent = '接着用 ' + back.masked;
   }
 
   function enter(t) {
     turn++;
     token = t;
     last = 0;
-    greet();
+    greet(t ? GO : HELLO);
     fine();
-    ask(false);
+    who('');
+    ask(!t);
     setDot(false);
     clearTimeout(timer);
   }
 
-  // 后端那边的记录没有了：忘掉凭证，手上这条留着，重新要邮箱
+  // 后端那边的记录没有了：忘掉凭证，回到填邮箱那一步。没发出去的字留在打字框里
   function expired(message) {
     var held = waiting.map(function (w) { return w.text; });
+    if (input.value) held.push(input.value);
     store(KEY, '');
     store(SEEN, '');
+    store(LOST, '1');
     enter('');
-    if (held.length) needEmail(held[0]);
+    input.value = held.join('\n');
+    email.value = load(EMAIL);
     if (message) say(banner, message);
-  }
-
-  function needEmail(text) {
-    hold(text);
-    log.appendChild(bubble('auto', ASK));
-    ask(true);
-    bottom();
     if (shown) email.focus();
   }
+
+  change.addEventListener('click', function () {
+    var keep = { token: token, masked: masked, draft: input.value };
+    store(KEY, '');                      // 在这个浏览器里忘掉。后端的记录不动
+    store(SEEN, '');
+    back = keep;
+    enter('');
+    input.value = '';
+    email.value = '';
+    email.focus();
+  });
+  undo.addEventListener('click', function () {
+    var old = back;
+    if (!old) return;
+    back = null;
+    store(KEY, old.token);
+    enter(old.token);
+    who(old.masked);
+    input.value = old.draft;
+    grow();
+    input.focus();
+    hurry();
+  });
 
   function deliver(item) {
     if (sending || item.busy || !token) return;
@@ -368,13 +414,11 @@
     if (!text || sending) return;
     fine();
     if (Array.from(text).length > 1000) { say(note, '一次最多 1000 字，分两次发。'); return; }
+    if (!token) return;
     input.value = '';
     grow();
-    if (!token) needEmail(text);
-    else {
-      deliver(hold(text));
-      input.focus();
-    }
+    deliver(hold(text));
+    input.focus();
   });
 
   mail.addEventListener('submit', function (e) {
@@ -387,25 +431,31 @@
       email.focus();
       return;
     }
-    mailSend.disabled = true;
-    var item = waiting[0];
+    mailSend.disabled = undo.disabled = true;
+    var mine = turn;
     call('POST', '/start', { email: address }).then(function (r) {
-      mailSend.disabled = false;
+      mailSend.disabled = undo.disabled = false;
+      if (mine !== turn) return;
       if (r.status !== 200 || !r.data.token) {
         if (r.status === 400 && r.data.error) say(note, r.data.error);
         else complain(r);
         return;
       }
       previous = '';
+      back = null;
       token = r.data.token;
       turn++;
       store(KEY, token);
+      store(EMAIL, address);
+      store(LOST, '');
+      email.value = '';
       count('chat-start', '开始聊');
-      // 去掉要邮箱那句，输入框换回来，把手上那条发出去
-      if (log.lastChild !== item.row) log.removeChild(log.lastChild);
+      log.appendChild(bubble('auto', GO));
       ask(false);
+      bottom();
+      grow();
       if (shown) input.focus();
-      deliver(item);
+      hurry();
     });
   });
 
@@ -501,6 +551,7 @@
     if (!m) return false;
     history.replaceState(null, '', location.pathname + location.search);
     previous = load(KEY);
+    back = null;
     enter(m[1]);
     if (shown) hurry();
     else open();
@@ -517,6 +568,7 @@
     });
     window.addEventListener('hashchange', fromLink);
     enter(load(KEY));
+    if (!token && load(LOST)) email.value = load(EMAIL);
     if (!fromLink()) poll();
   }
   var css = attrs(document.createElement('link'), { rel: 'stylesheet', href: dir + 'chat.css' + version });

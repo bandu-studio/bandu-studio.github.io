@@ -47,7 +47,18 @@
 .bchat-face { flex: none; width: 40px; height: 40px; border-radius: 50%; }
 .bchat-title { flex: 1; min-width: 0; margin-left: 12px; display: flex; flex-direction: column; line-height: 1.35; }
 .bchat-title strong { font-size: 16px; }
-.bchat-title span { font-size: 12px; color: var(--muted); }
+.bchat-sub { display: flex; align-items: center; min-width: 0; font-size: 12px; color: var(--muted); }
+.bchat-sub span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* 字小，点的地方往外撑大一圈 */
+.bchat-panel .bchat-change {
+  flex: none; margin: -8px 0 -8px 2px; padding: 8px 6px; font-size: 12px; line-height: inherit;
+  color: var(--accent); background: none; border: 0; text-decoration: underline;
+}
+.bchat-panel .bchat-undo {
+  display: block; max-width: 100%; margin: 6px auto 0; padding: 8px 10px; font-size: 14px; line-height: 1.4;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  color: var(--accent); background: none; border: 0; text-decoration: underline;
+}
 .bchat-close {
   flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
   display: flex; align-items: center; justify-content: center; color: var(--muted); background: transparent;

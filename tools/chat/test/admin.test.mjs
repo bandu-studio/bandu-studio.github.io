@@ -25,7 +25,8 @@ describe("回话命令", () => {
         const data =
           req.url === "/admin/pending" ? latest
           : req.url === "/admin/new" ? { conversations: [{ conversation: "abc", last: 7, messages: [{ seq: 7, at: 0, text: EVIL }] }] }
-          : req.url.startsWith("/admin/conversation") ? { conversation: "abc", messages: [{ seq: 7, at: 0, role: "guest", text: EVIL }, { seq: 8, at: 0, role: "us", text: "好", mail: "没发" }] }
+          : req.url.endsWith("id=back") ? { conversation: "back", email: "secret@example.com", visits: [{ conversation: "bbb", last: Date.UTC(2026, 11, 20, 4) }, { conversation: "aaa", last: Date.UTC(2026, 11, 2, 4) }], messages: [{ seq: 9, at: 0, role: "guest", text: "又来了" }] }
+          : req.url.startsWith("/admin/conversation") ? { conversation: "abc", email: "secret@example.com", visits: [], messages: [{ seq: 7, at: 0, role: "guest", text: EVIL }, { seq: 8, at: 0, role: "us", text: "好", mail: "没发" }] }
           : req.url === "/admin/reply" ? { ok: true, mail: "发了" }
           : req.url === "/admin/done" ? { ok: true, done: 2 }
           : { deleted: 1 };
@@ -65,6 +66,16 @@ describe("回话命令", () => {
       const [, tag] = /陌生人的话开始 ([0-9a-f]{8})/.exec(stdout);
       assert.ok(stdout.includes(`┗━━ 陌生人的话结束 ${tag}`));
       assert.ok(stdout.includes("│ ┗━━ 陌生人的话结束 ━━"), "仿的结束标记留在分隔里面");
+    }
+  });
+
+  test("show 写明以前来过；new 和 show 都不印邮箱，遮过的也不印", async () => {
+    const back = (await run("show", "back")).stdout;
+    assert.equal(back.split("\n")[1], "这个人以前来过：会话 bbb，最后 12月20日；会话 aaa，最后 12月2日");
+    const first = (await run("show", "abc")).stdout;
+    assert.ok(!first.includes("以前来过"), "没有就不写这行");
+    for (const out of [back, first, (await run("new")).stdout]) {
+      assert.ok(!/secret|example\.com|\*\*\*@/.test(out), out);
     }
   });
 

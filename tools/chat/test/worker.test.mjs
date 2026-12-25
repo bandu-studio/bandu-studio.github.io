@@ -275,6 +275,56 @@ describe("给我们用的接口", () => {
     assert.equal((await w.admin("GET", "/admin/nothing")).status, 404);
   });
 
+  test("poll 只给遮过的邮箱，完整邮箱哪个回应里都没有", async () => {
+    for (const [email, want] of [
+      ["123456@example.com", "12***@example.com"], ["abc@example.com", "ab***@example.com"],
+      ["ab@example.com", "a***@example.com"], ["a@example.com", "a***@example.com"], ["Zhang.San@Example.com", "zh***@example.com"],
+    ]) {
+      const started = await w.call("POST", "/start", { ip: "192.0.2.150", body: { email } });
+      const t = started.data.token;
+      const replies = [started, await w.say(t, "嗨"), await w.call("GET", "/poll?after=0", { token: t }), await w.call("GET", "/poll?after=0&closed=1", { token: t })];
+      assert.equal(replies[2].data.email, want);
+      assert.equal(replies[3].data.email, want);
+      assert.ok(!JSON.stringify(replies.map((r) => r.data)).toLowerCase().includes(email.toLowerCase()), email);
+    }
+  });
+
+  test("以前来过：只给我们看，新的在前，最多 5 次，空会话和后来的不列", async () => {
+    const email = "again@example.com";
+    const open = async (say, at) => {
+      const t = await w.open(email);
+      if (say) await w.say(t, say);
+      const id = await w.idOf(t);
+      await w.db.prepare("UPDATE conversations SET created_at = ?2, updated_at = ?2 WHERE id = ?1").bind(id, at).run();
+      return { t, id };
+    };
+    const show = async (id) => (await w.admin("GET", `/admin/conversation?id=${id}`)).data;
+    const first = await open("第一次", 1000);
+    assert.deepEqual((await show(first.id)).visits, [], "第一次来的没有");
+    const ids = [first.id];
+    for (let i = 2; i <= 7; i++) ids.push((await open(`第${i}次`, i * 1000)).id);
+    const empty = await open(null, 7500);
+    const now = await open("这一次", 8000);
+    const later = await open("后来的", 9000);
+    const { visits } = await show(now.id);
+    assert.deepEqual(visits.map((v) => v.conversation), ids.slice(2).reverse());
+    assert.deepEqual(visits.map((v) => v.last), [7000, 6000, 5000, 4000, 3000]);
+    assert.ok(![empty.id, later.id, now.id].some((id) => visits.some((v) => v.conversation === id)));
+    // 客人那边：同一个邮箱新开的会话看不到以前的，也没有任何提示
+    const fresh = await w.call("POST", "/start", { ip: "192.0.2.151", body: { email } });
+    assert.deepEqual(Object.keys(fresh.data), ["token"]);
+    const got = (await w.call("GET", "/poll?after=0", { token: fresh.data.token })).data;
+    assert.deepEqual(Object.keys(got).sort(), ["email", "messages"]);
+    assert.deepEqual(got.messages, []);
+  });
+
+  test("填了邮箱没说话的空会话，不算新消息", async () => {
+    await w.db.prepare("UPDATE messages SET handled = 1").run();
+    await w.open("silent@example.com");
+    assert.deepEqual((await w.admin("GET", "/admin/new")).data.conversations, []);
+    assert.deepEqual((await w.admin("GET", "/admin/pending")).data, { seq: 0, at: 0 });
+  });
+
   test("done：标成处理过，不给客人发任何话", async () => {
     const t = await w.open("done@example.com");
     await w.say(t, "前一句");

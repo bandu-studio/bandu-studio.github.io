@@ -76,6 +76,7 @@ function fenced(text) {
 
 const when = (ms) => new Date(ms).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false });
 const WHO = { auto: "当场回的", us: "我们回的" };
+const day = (ms) => new Date(ms).toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai", month: "long", day: "numeric" });
 
 /** pending 报过到哪一条，按后端网址分开记：试用的和正式的互不影响 */
 const SEEN = join(homedir(), ".config", "bandu-chat", "seen");
@@ -122,6 +123,10 @@ const commands = {
     if (!id) die("用法：show <会话号>");
     const data = await call("GET", `/admin/conversation?id=${encodeURIComponent(id)}`);
     console.log(`会话 ${visible(data.conversation)}`);
+    // 邮箱不印，遮过的也不印：认人只靠会话号
+    if (data.visits?.length) {
+      console.log(`这个人以前来过：${data.visits.map((v) => `会话 ${visible(v.conversation)}，最后 ${day(v.last)}`).join("；")}`);
+    }
     for (const m of data.messages) {
       if (m.role === "guest") console.log(`第 ${m.seq} 条，${when(m.at)}\n${fenced(m.text)}`);
       else console.log(`第 ${m.seq} 条，${when(m.at)}，${WHO[m.role]}${m.mail ? `，邮件：${m.mail}` : ""}\n${visible(m.text)}`);
