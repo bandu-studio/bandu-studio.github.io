@@ -8,6 +8,13 @@
 //   node tools/chat/admin.mjs mail <会话号> <文件>               寄一封跟进信，内容寄到邮箱，窗口里也看得到
 //   node tools/chat/admin.mjs done <会话号> <看到第几条>          看过了不用回，不给客人发话
 //   node tools/chat/admin.mjs delete <会话号或邮箱>             删记录
+//   node tools/chat/admin.mjs draft <会话号> <看到第几条> <类别> <文件>  拟一份稿子，等回话页上点头
+//   node tools/chat/admin.mjs drafts                           看稿子的状态，不带内容
+//   node tools/chat/admin.mjs login                            出一条回话页的一次性登录链接，30 分钟内有效
+//   node tools/chat/admin.mjs logout-all                       让回话页的所有设备退出
+//
+// draft 的类别：价钱、接不接、交期、见面、寄信、拿不准。寄信的文件格式和 mail 一样。
+// 一个会话只留一份等着的稿子，再存就换掉旧的。直接 reply 或 done，等着的稿子跟着收掉。
 //
 // pending 只看最新一条没处理的客人消息。第一次看到就报。
 // 还没处理的，第一次报过以后满 10 分钟、满 60 分钟各再报一次，之后不报。
@@ -114,6 +121,37 @@ function due(latest, seen, now) {
   return reached > seen.count ? [true, { ...seen, count: reached }] : [false, seen];
 }
 
+function readReply(file) {
+  let text;
+  try {
+    text = readFileSync(file, "utf8").trim();
+  } catch {
+    die("读不到回话文件。");
+  }
+  if (!text) die("回话文件是空的。");
+  return text;
+}
+
+/** 信的文件：第一行标题，空一行，后面正文 */
+function readLetter(file) {
+  let raw;
+  try {
+    raw = readFileSync(file, "utf8");
+  } catch {
+    die("读不到信的文件。");
+  }
+  const [first, gap = "", ...rest] = raw.replace(/^\ufeff/, "").split(/\r\n?|\n/);
+  const subject = first.trim();
+  const text = rest.join("\n").trim();
+  if (!subject) die("标题空着。第一行写标题。");
+  if ([...subject].length > 60) die("标题超过 60 字。");
+  if (gap.trim()) die("第二行要空着，正文从第三行写起。");
+  if (!text) die("正文空着。");
+  return { subject, text };
+}
+
+const KINDS = ["价钱", "接不接", "交期", "见面", "寄信", "拿不准"];
+
 const commands = {
   // 只说有没有，不打印会话号和内容
   async pending() {
@@ -154,31 +192,13 @@ const commands = {
   },
   async reply(id, upto, file) {
     if (!id || !/^\d+$/.test(upto ?? "") || !file) die("用法：reply <会话号> <看到第几条> <文件>。回话内容只从文件读。");
-    let text;
-    try {
-      text = readFileSync(file, "utf8").trim();
-    } catch {
-      die("读不到回话文件。");
-    }
-    if (!text) die("回话文件是空的。");
+    const text = readReply(file);
     const data = await call("POST", "/admin/reply", { conversation: id, upto: Number(upto), text });
     console.log(`回好了，内容只在窗口里。邮件：${data.mail}`);
   },
   async mail(id, file) {
     if (!id || !file) die("用法：mail <会话号> <文件>。标题和正文只从文件读。");
-    let raw;
-    try {
-      raw = readFileSync(file, "utf8");
-    } catch {
-      die("读不到信的文件。");
-    }
-    const [first, gap = "", ...rest] = raw.replace(/^\ufeff/, "").split(/\r\n?|\n/);
-    const subject = first.trim();
-    const text = rest.join("\n").trim();
-    if (!subject) die("标题空着。第一行写标题。");
-    if ([...subject].length > 60) die("标题超过 60 字。");
-    if (gap.trim()) die("第二行要空着，正文从第三行写起。");
-    if (!text) die("正文空着。");
+    const { subject, text } = readLetter(file);
     const data = await call("POST", "/admin/mail", { conversation: id, subject, text });
     if (!data.ok) die("没寄成。正文没有存进会话。");
     console.log("寄出去了，窗口里也看得到。");
@@ -188,6 +208,27 @@ const commands = {
     const data = await call("POST", "/admin/done", { conversation: id, upto: Number(upto) });
     console.log(`标好了 ${data.done} 条，没给客人发话。`);
   },
+  async draft(id, upto, kind, file) {
+    if (!id || !/^\d+$/.test(upto ?? "") || !KINDS.includes(kind) || !file) die(`用法：draft <会话号> <看到第几条> <类别> <文件>。类别：${KINDS.join("、")}。`);
+    const content = kind === "寄信" ? readLetter(file) : { text: readReply(file) };
+    await call("POST", "/admin/draft", { conversation: id, upto: Number(upto), kind, ...content });
+    console.log("稿子存好了，等回话页上点头。");
+  },
+  async drafts() {
+    const { drafts } = await call("GET", "/admin/drafts");
+    if (!drafts.length) return console.log("没有稿子。");
+    for (const d of drafts) console.log(`会话 ${visible(d.conversation)}  ${visible(d.kind)}  ${visible(d.status)}  ${when(d.at)}`);
+  },
+  async login() {
+    const { url } = config();
+    const { token } = await call("POST", "/admin/login", {});
+    if (!/^[\w-]{43}$/.test(token ?? "")) die("后端的回应读不懂");
+    console.log(`30 分钟内有效，只能用一次。打开后点「在这台设备登录」：\n${url}/desk/login#${token}`);
+  },
+  async "logout-all"() {
+    await call("POST", "/admin/logout-all", {});
+    console.log("所有设备都退出了，没用过的登录链接也作废了。");
+  },
   async delete(target) {
     if (!target) die("用法：delete <会话号或邮箱>");
     const data = await call("POST", "/admin/delete", target.includes("@") ? { email: target } : { conversation: target });
@@ -196,5 +237,5 @@ const commands = {
 };
 
 const [command, ...args] = process.argv.slice(2);
-if (!Object.hasOwn(commands, command ?? "")) die("用法：new | pending | show <会话号> | reply <会话号> <看到第几条> <文件> | mail <会话号> <文件> | done <会话号> <看到第几条> | delete <会话号或邮箱>");
+if (!Object.hasOwn(commands, command ?? "")) die("用法：new | pending | show <会话号> | reply <会话号> <看到第几条> <文件> | mail <会话号> <文件> | done <会话号> <看到第几条> | delete <会话号或邮箱> | draft <会话号> <看到第几条> <类别> <文件> | drafts | login | logout-all");
 await commands[command](...args);

@@ -2,6 +2,8 @@
 import blocklist from "../../edge/src/blocklist.json";
 import { makeMatcher } from "../../edge/src/cidr.js";
 import { AGENT_RE, ASNS, LINK, MESSAGE } from "../../edge/src/rules.js";
+import { desk, draftRoutes, dropDraft, logoutAll, newLogin, status, sweep } from "./desk.js";
+import { Reply, body, bump, find, hex, json, letter, mask, newToken, number, random, replyText, salted, sameKey, today } from "./lib.js";
 import { detect } from "./match.js";
 import { FALLBACK, FULL, GONE, OOPS, SCRIPTS } from "./replies.js";
 
@@ -12,80 +14,8 @@ const QUIET = 15_000; // 同一个会话两次叫醒至少隔这么久
 const BITS = { howto: 1, order: 2, company: 4, kids: 8 };
 const blocked = makeMatcher(blocklist.merged);
 
-class Reply extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
-
-const json = (body, status = 200, headers = {}) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers },
-  });
-
-const hex = (bytes) => Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
-const random = (n) => crypto.getRandomValues(new Uint8Array(n));
-const newToken = () => btoa(String.fromCharCode(...random(32))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const sha256 = (s) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
-/** 按北京时间分天 */
-const today = (now) => new Date(now + 8 * 3_600_000).toISOString().slice(0, 10);
 const origin = (env) => env.ALLOWED_ORIGIN || "https://bandu.studio";
-const number = (v, fallback) => (/^\d+$/.test(String(v ?? "")) ? Number(v) : fallback);
 const bearer = (request) => /^Bearer (\S+)$/.exec(request.headers.get("Authorization") ?? "")?.[1] ?? "";
-
-/** 给网页看的邮箱：@ 前面留头两个字（只有一两个字的留一个），后面固定三个星。完整邮箱不回给网页。 */
-function mask(email) {
-  const at = email.lastIndexOf("@");
-  const name = [...email.slice(0, at)];
-  return `${name.slice(0, name.length > 2 ? 2 : 1).join("")}***${email.slice(at)}`;
-}
-
-async function body(request) {
-  const chunks = [];
-  let size = 0;
-  if (request.body) {
-    for await (const chunk of request.body) {
-      size += chunk.byteLength;
-      if (size > 32_000) throw new Reply(413, "内容太长了。");
-      chunks.push(chunk);
-    }
-  }
-  try {
-    const value = JSON.parse(await new Blob(chunks).text());
-    if (value && typeof value === "object" && !Array.isArray(value)) return value;
-  } catch {}
-  throw new Reply(400, "没读懂发来的内容。");
-}
-
-/** 今天的盐。没有就现做一个，顺手删掉以前的。 */
-async function salted(env, now) {
-  const day = today(now);
-  await env.DB.batch([
-    env.DB.prepare("INSERT OR IGNORE INTO salts (day, salt) VALUES (?1, ?2)").bind(day, hex(random(32))),
-    env.DB.prepare("DELETE FROM salts WHERE day < ?1").bind(day),
-  ]);
-  const { salt } = await env.DB.prepare("SELECT salt FROM salts WHERE day = ?1").bind(day).first();
-  // 盐在库里，另一把密钥不在库里：只拿到库的人，穷举不出来源地址
-  const key = await crypto.subtle.importKey(
-    "raw", new TextEncoder().encode(`${env.HASH_KEY ?? ""}\n${salt}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
-  );
-  return async (s) => hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(s)));
-}
-
-/** 计数加一，返回加上没有。到了上限就不加。一条语句做完，并发时不会超。 */
-async function bump(env, now, key, limit) {
-  const row =
-    limit > 0 &&
-    (await env.DB.prepare(
-      "INSERT INTO counters (day, key, n) VALUES (?1, ?2, 1) " +
-        "ON CONFLICT (day, key) DO UPDATE SET n = n + 1 WHERE n < ?3 RETURNING n",
-    )
-      .bind(today(now), key, limit)
-      .first());
-  return Boolean(row);
-}
 
 /** 给客人限量用：到了上限就抛「今天满了」。 */
 async function count(env, now, key, limit) {
@@ -279,10 +209,31 @@ async function notify(env, conversation, seq) {
   return sent ? "通知了" : "没发成";
 }
 
-async function find(env, id) {
-  const row = typeof id === "string" && (await env.DB.prepare("SELECT * FROM conversations WHERE id = ?1").bind(id).first());
-  if (!row) throw new Reply(404, "没有这个会话。");
-  return row;
+/** 回一句：内容只在窗口里，客人不在看时寄通知。extra 是要和回话一起写进库的语句。返回记下的那个词 */
+async function sendReply(env, conversation, text, upto, extra = []) {
+  const now = Date.now();
+  const [inserted] = await env.DB.batch([
+    insert(env, conversation.id, "us", text, now),
+    env.DB.prepare("UPDATE messages SET handled = 1 WHERE conversation_id = ?1 AND role = 'guest' AND seq <= ?2").bind(conversation.id, upto),
+    env.DB.prepare("UPDATE conversations SET updated_at = ?2 WHERE id = ?1").bind(conversation.id, now),
+    ...extra,
+  ]);
+  const seq = inserted.results[0].seq;
+  const mail = now - conversation.polled_at > ONLINE ? await notify(env, conversation, seq) : "不用发";
+  await env.DB.prepare("UPDATE messages SET mail = ?2 WHERE seq = ?1").bind(seq, mail).run();
+  return mail;
+}
+
+/** 寄一封跟进信。寄成了才存进会话。返回寄没寄成 */
+async function sendLetter(env, conversation, subject, text, extra = []) {
+  if (!(await post(env, conversation, subject, `${text}\n\n${back(env, conversation)}`))) return false;
+  const now = Date.now();
+  await env.DB.batch([
+    insert(env, conversation.id, "us", text, now, "跟进信"),
+    env.DB.prepare("UPDATE conversations SET updated_at = ?2 WHERE id = ?1").bind(conversation.id, now),
+    ...extra,
+  ]);
+  return true;
 }
 
 const admin = {
@@ -327,38 +278,21 @@ const admin = {
 
   "POST /admin/reply": async (request, env) => {
     const input = await body(request);
-    const text = typeof input.text === "string" ? input.text.trim() : "";
-    if (!text || [...text].length > 5000) throw new Reply(400, "回话不能是空的，也不能超过 5000 字。");
+    const text = replyText(input.text);
     const conversation = await find(env, input.conversation);
     // upto：回话的人看到了第几条。之后才来的消息仍算没处理
     const upto = Number.isInteger(input.upto) ? input.upto : Number.MAX_SAFE_INTEGER;
-    const now = Date.now();
-    const [inserted] = await env.DB.batch([
-      insert(env, conversation.id, "us", text, now),
-      env.DB.prepare("UPDATE messages SET handled = 1 WHERE conversation_id = ?1 AND role = 'guest' AND seq <= ?2").bind(conversation.id, upto),
-      env.DB.prepare("UPDATE conversations SET updated_at = ?2 WHERE id = ?1").bind(conversation.id, now),
-    ]);
-    const seq = inserted.results[0].seq;
-    const status = now - conversation.polled_at > ONLINE ? await notify(env, conversation, seq) : "不用发";
-    await env.DB.prepare("UPDATE messages SET mail = ?2 WHERE seq = ?1").bind(seq, status).run();
-    return { ok: true, mail: status };
+    // 直接回了，等着的稿子跟着收掉
+    return { ok: true, mail: await sendReply(env, conversation, text, upto, [dropDraft(env, conversation.id)]) };
   },
 
   // 跟进信：内容寄到邮箱。寄成了才存进会话，窗口里也看得到。不改「处理过」的记号
   "POST /admin/mail": async (request, env) => {
     const input = await body(request);
-    const subject = typeof input.subject === "string" ? input.subject.trim() : "";
-    const text = typeof input.text === "string" ? input.text.trim() : "";
-    if (!subject || /[\r\n]/.test(subject) || [...subject].length > 60) throw new Reply(400, "标题不能是空的，只能一行，不超过 60 字。");
-    if (!text || [...text].length > 5000) throw new Reply(400, "正文不能是空的，也不能超过 5000 字。");
+    const { subject, text } = letter(input);
     const conversation = await find(env, input.conversation);
-    if (!(await post(env, conversation, subject, `${text}\n\n${back(env, conversation)}`))) return { ok: false, mail: "没发成" };
-    const now = Date.now();
-    await env.DB.batch([
-      insert(env, conversation.id, "us", text, now, "跟进信"),
-      env.DB.prepare("UPDATE conversations SET updated_at = ?2 WHERE id = ?1").bind(conversation.id, now),
-    ]);
-    return { ok: true, mail: "跟进信" };
+    const sent = await sendLetter(env, conversation, subject, text);
+    return sent ? { ok: true, mail: "跟进信" } : { ok: false, mail: "没发成" };
   },
 
   // 看过了、不用回的。只改记号，不给客人发任何东西
@@ -366,12 +300,23 @@ const admin = {
     const input = await body(request);
     if (!Number.isInteger(input.upto)) throw new Reply(400, "要给看到第几条。");
     const conversation = await find(env, input.conversation);
-    const { results } = await env.DB.prepare(
-      "UPDATE messages SET handled = 1 WHERE conversation_id = ?1 AND role = 'guest' AND handled = 0 AND seq <= ?2 RETURNING seq",
-    )
-      .bind(conversation.id, input.upto)
-      .all();
+    const [{ results }] = await env.DB.batch([
+      env.DB.prepare(
+        "UPDATE messages SET handled = 1 WHERE conversation_id = ?1 AND role = 'guest' AND handled = 0 AND seq <= ?2 RETURNING seq",
+      ).bind(conversation.id, input.upto),
+      dropDraft(env, conversation.id),
+    ]);
     return { ok: true, done: results.length };
+  },
+
+  ...draftRoutes,
+
+  // 回话页的登录链接。凭证由命令行拼成网址
+  "POST /admin/login": async (_request, env) => ({ token: await newLogin(env) }),
+
+  "POST /admin/logout-all": async (_request, env) => {
+    await logoutAll(env);
+    return { ok: true };
   },
 
   "POST /admin/delete": async (request, env) => {
@@ -385,13 +330,6 @@ const admin = {
     return { deleted: results.length };
   },
 };
-
-async function isAdmin(request, env) {
-  if (!env.ADMIN_KEY || env.ADMIN_KEY.length < 24) return false;
-  // 两边先算哈希，长度一致，再用固定耗时的比较
-  const [a, b] = await Promise.all([sha256(bearer(request)), sha256(env.ADMIN_KEY)]);
-  return crypto.subtle.timingSafeEqual(a, b);
-}
 
 function isBlocked(request) {
   if (ASNS.includes(request.cf?.asn)) return true;
@@ -407,8 +345,11 @@ export default {
     const { pathname } = new URL(request.url);
     const cors = {};
     try {
+      // 回话页和状态那一行：同源访问，不走下面给网页小窗的跨域核对
+      if (pathname === "/desk" || pathname.startsWith("/desk/")) return await desk(request, env, { reply: sendReply, letter: sendLetter });
+      if (pathname.startsWith("/status/")) return await status(request, env);
       if (pathname.startsWith("/admin/")) {
-        if (!(await isAdmin(request, env))) return json({ error: "密钥不对。" }, 401);
+        if (!(await sameKey(bearer(request), env.ADMIN_KEY))) return json({ error: "密钥不对。" }, 401);
         const handler = admin[`${request.method} ${pathname}`];
         return handler ? json(await handler(request, env)) : json({ error: "没有这个接口。" }, 404);
       }
@@ -425,7 +366,7 @@ export default {
       return handler ? json(await handler(request, env, ctx), 200, cors) : json({ error: "没有这个接口。" }, 404, cors);
     } catch (error) {
       if (error instanceof Reply) return json({ error: error.message }, error.status, cors);
-      console.error("出错", request.method, pathname.slice(0, 40), error?.name);
+      console.error("出错", request.method, pathname.startsWith("/status/") ? "/status" : pathname.slice(0, 40), error?.name);
       return json({ error: OOPS }, 500, cors);
     }
   },
@@ -437,6 +378,7 @@ export default {
       env.DB.prepare("DELETE FROM conversations WHERE updated_at < ?1").bind(now - KEEP),
       env.DB.prepare("DELETE FROM counters WHERE day < ?1").bind(today(now)),
       env.DB.prepare("DELETE FROM salts WHERE day < ?1").bind(today(now)),
+      ...sweep(env, now),
     ]);
     const { results } = await env.DB.prepare(
       "SELECT id FROM conversations c WHERE wake_pending = 1 AND woke_at <= ?1 AND EXISTS " +

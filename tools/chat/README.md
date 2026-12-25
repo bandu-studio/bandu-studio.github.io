@@ -14,9 +14,13 @@
 | 文件 | 管什么 |
 |---|---|
 | `src/index.js` | 接口、限量、清理、叫醒、发邮件 |
+| `src/desk.js` | 回话页的接口、登录、发送，给状态页的一行 |
+| `src/desk-page.js` | 回话页的网页、样式和脚本 |
+| `src/lib.js` | 两边共用的小工具 |
 | `src/match.js` | 用关键词认四种问法 |
 | `src/replies.js` | 当场回的稿子和固定句子 |
 | `schema.sql` | 表结构 |
+| `upgrade-desk.sql` | 旧库加回话页的表 |
 | `make-config.mjs` | 出一份部署用的配置 |
 | `admin.mjs` | 看新消息、回话、删记录，用法写在文件开头 |
 
@@ -33,7 +37,52 @@
 - 每条回话记一个词：`通知了`、`通知过了`、`不用发`、`没发成`。跟进信记 `跟进信`。
 - 跟进信没寄成就不存进会话，命令退出 1。
 - `mail` 不把客人的话标成处理过。不用再回的另跑 `done`。
-- 上线只要重新部署后端和网页。表结构没变，线上的库不用改。
+- 直接 `reply` 或 `done`，这个会话等着的稿子跟着收掉。`mail` 不动稿子。
+
+## 回话页「半渡网站留言」
+
+网址是后端的 `/desk`。价钱和答应的事先拟稿，在这一页上点头才发。
+
+| 命令 | 做什么 |
+|---|---|
+| `admin.mjs draft <会话号> <看到第几条> <类别> <文件>` | 拟一份稿子 |
+| `admin.mjs drafts` | 看稿子的状态，不带内容 |
+| `admin.mjs login` | 出一条一次性登录链接，30 分钟内有效 |
+| `admin.mjs logout-all` | 所有设备退出，没用过的链接作废 |
+
+- 类别只有六种：`价钱`、`接不接`、`交期`、`见面`、`寄信`、`拿不准`。
+- `寄信` 的文件格式和 `mail` 一样。页面上点「发送」就寄出去。
+- 一个会话只留一份等着的稿子，再存就换掉旧的。
+- 状态有四种：`等着`、`发了`、`改过再发`、`不回`。收掉的稿子不再列。
+- 页面上点「发送」，只把那时看得到的话标成处理过。
+
+### 登录
+
+- 打开链接后要点「在这台设备登录」才算用掉。聊天软件和邮件的预览不会用掉它。
+- 登录后记 180 天。库里只存哈希。
+- 登录过的设备上点「给手机登录」，出一张 5 分钟内有效的二维码。
+- 一个来源每天最多试 20 次。
+- 二维码用 [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator)，`MIT` 许可。在后端生成，不请求外面的服务。
+
+### 给状态页的一行
+
+`GET /status/<STATUS_KEY>.json`。没配钥匙回 404。只有条数和时间，没有话、邮箱和会话号。
+
+- `data.waiting_count` 数会话：有稿子等着的，加上没稿子、客人的话满 10 分钟没处理的。
+- `data.oldest_waiting_at` 是其中最早那一句的时间，没有就是 `null`。
+- `state`：条数是 0 为 `ok`，大于 0 为 `warn`。有话满 60 分钟没人看为 `bad`。
+
+## 旧库升级
+
+库里已经有数据时，先跑升级，再部署。顺序反了，回话页、`reply`、`done` 和定时任务都会出错。
+
+```sh
+npx wrangler d1 execute <库名> --remote --file upgrade-desk.sql -c <部署用的配置>
+npx wrangler secret put STATUS_KEY -c <部署用的配置>
+npm ci && npm test && npx wrangler deploy -c <部署用的配置>
+```
+
+这一份只加表和索引。旧程序在新表上照常跑，要退回旧版不用改库。
 
 ## 本机跑
 
@@ -73,12 +122,13 @@ npm test && npx wrangler deploy -c wrangler.bandu-chat-trial.local.jsonc
 | `RESEND_API_KEY` | 发信密钥 | `Resend` 后台 |
 | `MAIL_FROM` | 发件人，例如 `半渡旅人 <名字@验证过的域名>` | 在 `Resend` 验证域名后定 |
 | `WAKE_URL` | 有新消息时请求的网址。可以不配 | 接收方给出 |
+| `STATUS_KEY` | 状态那一行的钥匙，至少 24 位。可以不配 | 自己生成，只用字母、数字和短横线 |
 | `LIMIT_EMAIL_PER_DAY` | 一个邮箱每天几条，已写 20 | `wrangler.jsonc` |
 | `LIMIT_SOURCE_STARTS_PER_DAY` | 一个来源每天新开几次，已写 20 | `wrangler.jsonc` |
 | `LIMIT_SITE_PER_DAY` | 全站每天几条，已写 300 | `wrangler.jsonc` |
 | `LIMIT_WAKE_PER_DAY` | 全站每天叫醒几次，已写 300 | `wrangler.jsonc` |
 
-前五个用 `wrangler secret put <名字>` 设。
+`LIMIT_` 开头的以外，都用 `wrangler secret put <名字>` 设。
 
 回话的那台机器另写一个配置文件，内容和权限见 `admin.mjs` 开头。
 
