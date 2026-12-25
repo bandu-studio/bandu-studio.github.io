@@ -60,7 +60,11 @@ async function salted(env, now) {
     env.DB.prepare("DELETE FROM salts WHERE day < ?1").bind(day),
   ]);
   const { salt } = await env.DB.prepare("SELECT salt FROM salts WHERE day = ?1").bind(day).first();
-  return async (s) => hex(await sha256(`${salt}\n${s}`));
+  // 盐在库里，另一把密钥不在库里：只拿到库的人，穷举不出来源地址
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(`${env.HASH_KEY ?? ""}\n${salt}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+  );
+  return async (s) => hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(s)));
 }
 
 /** 计数加一，返回加上没有。到了上限就不加。一条语句做完，并发时不会超。 */
@@ -152,6 +156,10 @@ const guest = {
     if (address.length > 254 || !/^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\.]{2,}$/.test(address)) {
       throw new Reply(400, "邮箱看着不对，改一下。");
     }
+    if (!env.HASH_KEY || env.HASH_KEY.length < 24) {
+      console.error("缺 HASH_KEY（至少 24 位），拒绝新开会话");
+      throw new Reply(503, OOPS);
+    }
     const now = Date.now();
     const hash = await salted(env, now);
     const source = await hash(request.headers.get("CF-Connecting-IP") ?? "");
@@ -239,6 +247,14 @@ async function find(env, id) {
 }
 
 const admin = {
+  // 给定时检查用：只回最新一条没处理的客人消息是第几条、什么时候来的，不带会话号和内容
+  "GET /admin/pending": async (_request, env) => {
+    const row = await env.DB.prepare(
+      "SELECT seq, created_at AS at FROM messages WHERE handled = 0 AND role = 'guest' ORDER BY seq DESC LIMIT 1",
+    ).first();
+    return { seq: row?.seq ?? 0, at: row?.at ?? 0 };
+  },
+
   "GET /admin/new": async (_request, env) => {
     const { results } = await env.DB.prepare(
       "SELECT seq, conversation_id, text, created_at AS at FROM messages WHERE handled = 0 AND role = 'guest' ORDER BY seq LIMIT 500",

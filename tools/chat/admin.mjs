@@ -2,6 +2,7 @@
 // 看新消息、回话、删记录。
 //
 //   node tools/chat/admin.mjs new                              看还没处理的
+//   node tools/chat/admin.mjs pending                          定时检查用：有没报过的新消息退出码 0，没有 3，出错 1
 //   node tools/chat/admin.mjs show <会话号>                    看一次会话的全部往来
 //   node tools/chat/admin.mjs reply <会话号> <看到第几条> <文件>  回一句，内容从文件读
 //   node tools/chat/admin.mjs done <会话号> <看到第几条>          看过了不用回，不给客人发话
@@ -11,7 +12,7 @@
 //   BANDU_CHAT_URL=https://…
 //   BANDU_CHAT_KEY=…
 import { randomBytes } from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -76,7 +77,39 @@ function fenced(text) {
 const when = (ms) => new Date(ms).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false });
 const WHO = { auto: "当场回的", us: "我们回的" };
 
+/** pending 报过到哪一条，按后端网址分开记：试用的和正式的互不影响 */
+const SEEN = join(homedir(), ".config", "bandu-chat", "seen");
+function readSeen() {
+  try {
+    const all = JSON.parse(readFileSync(SEEN, "utf8"));
+    return all && typeof all === "object" && !Array.isArray(all) ? all : {};
+  } catch {
+    return {};   // 读不到或读坏了，当作都没报过
+  }
+}
+
 const commands = {
+  // 只说有没有，不打印会话号和内容
+  async pending() {
+    const { url } = config();
+    const latest = await call("GET", "/admin/pending");
+    if (!Number.isInteger(latest.seq) || !Number.isInteger(latest.at)) die("后端的回应读不懂");
+    const all = readSeen();
+    const seen = all[url] ?? {};
+    // 序号和时间有一个更新就算新的：库重建以后序号会从头数
+    const fresh = latest.seq > 0 && !(latest.seq <= seen.seq && latest.at <= seen.at);
+    if (!fresh) {
+      console.log("没有新消息。");
+      process.exitCode = 3;
+      return;
+    }
+    console.log("有新消息。");
+    try {
+      writeFileSync(SEEN, JSON.stringify({ ...all, [url]: latest }), { mode: 0o600 });
+    } catch {
+      console.error("记不下报到哪了，下次还会再报。");
+    }
+  },
   async new() {
     const { conversations } = await call("GET", "/admin/new");
     if (!conversations.length) return console.log("没有没处理的消息。");
@@ -119,5 +152,5 @@ const commands = {
 };
 
 const [command, ...args] = process.argv.slice(2);
-if (!Object.hasOwn(commands, command ?? "")) die("用法：new | show <会话号> | reply <会话号> <看到第几条> <文件> | done <会话号> <看到第几条> | delete <会话号或邮箱>");
+if (!Object.hasOwn(commands, command ?? "")) die("用法：new | pending | show <会话号> | reply <会话号> <看到第几条> <文件> | done <会话号> <看到第几条> | delete <会话号或邮箱>");
 await commands[command](...args);

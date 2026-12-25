@@ -141,9 +141,9 @@ const ORG = new RegExp(
 );
 const ORG_EN = /(our|my) (company|team|business)/;
 const WANT = /想|要|打算|准备|考虑|能不能|可以|能否|怎么|引入|上|用|接入|落地|导入|转型|提效|培训|咨询|帮|搞|做|want|use|adopt|help|how/;
-const KID = /少儿|儿童|孩子|小孩|娃|小朋友|宝宝|中小学|小学|幼儿|青少年|初中生|中学生|儿子|女儿|闺女|亲子|\bkids?\b|\bchild(ren)?\b/;
+const KID = /早教|幼小衔接|托育|托管班|少年宫|少儿|儿童|孩子|小孩|娃|小朋友|宝宝|中小学|小学|幼儿|青少年|初中生|中学生|儿子|女儿|闺女|亲子|\bkids?\b|\bchild(ren)?\b/;
 // 光提到孩子和 AI 不算，得是在问学、教、办课这类事
-const LEARN = /学(?!校)|课|教|启蒙|培训|营|活动|班|科普|玩|兴趣|好奇|合作|适合|讲|材料|带(娃|孩子)一起|learn|class|course|teach|camp/;
+const LEARN = /编程|科创|学(?!校)|课|教|启蒙|培训|营|活动|班|科普|玩(?!具)|兴趣|好奇|合作|适合|讲|材料|带(娃|孩子)一起|learn|class|course|teach|camp/;
 const KID_AI = /(少儿|儿童|青少年|亲子)的?ai|ai(少儿|儿童)/;
 
 /** 返回认出的问法：howto、order、company、kids。空数组是没认出。 */
@@ -159,8 +159,8 @@ export function detect(text) {
   if (AI.test(s)) {
     const kids = KID_AI.test(s) || (KID.test(s) && LEARN.test(s));
     if (kids) found.add("kids");
-    // 办少儿课的机构说「我们机构」，算问少儿 AI，不算公司
-    if ((ORG.test(kids ? s.replace(/机构/g, "") : s) || ORG_EN.test(s)) && WANT.test(s)) found.add("company");
+    // 提到了孩子的都不算公司：办少儿课的机构算问少儿 AI，拿不准的交给人
+    if (!KID.test(s) && (ORG.test(s) || ORG_EN.test(s)) && WANT.test(s)) found.add("company");
   }
   return [...found];
 }

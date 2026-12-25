@@ -10,3 +10,4 @@ tools/chat/node_modules/
 tools/chat/dist/
 tools/chat/.wrangler/
 tools/chat/.dev.vars
+tools/chat/wrangler.*.local.jsonc

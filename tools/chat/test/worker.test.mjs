@@ -11,6 +11,7 @@ const SCHEMA = readFileSync(new URL("../schema.sql", import.meta.url), "utf8")
 const LIST = JSON.parse(readFileSync(new URL("../../edge/src/blocklist.json", import.meta.url), "utf8"));
 const SITE = "https://bandu.studio";
 const KEY = "test-admin-key-0123456789abcdef";
+const HASH_KEY = "test-hash-key-0123456789abcdefg";
 const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) MicroMessenger/8.0";
 
 async function start(vars = {}, { wake = 200, resend = 200 } = {}) {
@@ -22,7 +23,7 @@ async function start(vars = {}, { wake = 200, resend = 200 } = {}) {
       compatibilityDate: "2026-12-01",
       cf: false,
       d1Databases: ["DB"],
-      bindings: { ADMIN_KEY: KEY, ...vars },
+      bindings: { ADMIN_KEY: KEY, HASH_KEY, ...vars },
       handleStructuredLogs({ message }) {
         seen.logs.push(message);
       },
@@ -198,7 +199,7 @@ describe("给我们用的接口", () => {
   after(() => w.mf.dispose());
 
   test("没密钥、密钥错都拒", async () => {
-    for (const [method, path] of [["GET", "/admin/new"], ["GET", "/admin/conversation?id=x"], ["POST", "/admin/reply"], ["POST", "/admin/done"], ["POST", "/admin/delete"]]) {
+    for (const [method, path] of [["GET", "/admin/new"], ["GET", "/admin/pending"], ["GET", "/admin/conversation?id=x"], ["POST", "/admin/reply"], ["POST", "/admin/done"], ["POST", "/admin/delete"]]) {
       for (const token of [undefined, "wrong", `${KEY}x`, KEY.slice(0, -1)]) {
         assert.equal((await w.call(method, path, { token, origin: null, body: method === "POST" ? {} : undefined })).status, 401, `${path} ${token}`);
       }
@@ -286,6 +287,18 @@ describe("给我们用的接口", () => {
     assert.equal((await w.admin("POST", "/admin/done", { body: { conversation: "nope", upto: 9 } })).status, 404);
     assert.deepEqual((await w.admin("POST", "/admin/done", { body: { conversation, upto: 0 } })).data, { ok: true, done: 0 });
     assert.equal((await w.row(`SELECT COUNT(*) AS n FROM messages WHERE conversation_id = '${conversation}' AND role = 'guest' AND handled = 0`)).n, 1);
+  });
+
+  test("pending：只回第几条和时间", async () => {
+    await w.db.prepare("UPDATE messages SET handled = 1").run();
+    assert.deepEqual((await w.admin("GET", "/admin/pending")).data, { seq: 0, at: 0 });
+    const t = await w.open();
+    await w.say(t, "悄悄话一");
+    await w.say(t, "悄悄话二");
+    const last = (await w.poll(t)).filter((m) => m.role === "guest").at(-1);
+    assert.deepEqual((await w.admin("GET", "/admin/pending")).data, { seq: last.seq, at: last.at });
+    await w.admin("POST", "/admin/done", { body: { conversation: await w.idOf(t), upto: last.seq } });
+    assert.deepEqual((await w.admin("GET", "/admin/pending")).data, { seq: 0, at: 0 });
   });
 
   test("delete：照会话号、照邮箱", async () => {
@@ -536,5 +549,42 @@ describe("叫醒要省着用", () => {
     assert.equal(w.seen.wake.length, 0);
     assert.equal((await w.row("SELECT COUNT(*) AS n FROM counters WHERE key = 'wake'")).n, 0);
     await w.mf.dispose();
+  });
+});
+
+describe("来源记号要用不进库的密钥", () => {
+  const start_ = (w, ip = "192.0.2.77") => w.call("POST", "/start", { ip, body: { email: "a@example.com", agree: true } });
+
+  for (const [how, HASH] of [["没配", ""], ["太短", "short"]]) {
+    test(`HASH_KEY ${how}：拒绝新开会话，日志写明缺它`, async () => {
+      const w = await start({ HASH_KEY: HASH });
+      const r = await start_(w);
+      assert.equal(r.status, 503);
+      assert.match(r.data.error, /半渡旅人/);
+      assert.doesNotMatch(r.data.error, /HASH/);
+      assert.equal((await w.row("SELECT COUNT(*) AS n FROM conversations")).n, 0);
+      assert.ok(await until(() => w.seen.logs.join("").includes("缺 HASH_KEY")));
+      await w.mf.dispose();
+    });
+  }
+
+  test("同一天同一地址，密钥不同记号就不同；库里推不出来", async () => {
+    const mark = async (w) => (await w.row("SELECT key FROM counters WHERE key LIKE 'source:%'")).key;
+    const a = await start();
+    assert.equal((await start_(a)).status, 200);
+    const b = await start({ HASH_KEY: "another-hash-key-0123456789abcd" });
+    const { day, salt } = await a.row("SELECT * FROM salts");
+    await b.db.prepare("INSERT INTO salts VALUES (?1, ?2)").bind(day, salt).run();
+    assert.equal((await start_(b)).status, 200);
+    assert.notEqual(await mark(a), await mark(b));
+    const { createHash, createHmac } = await import("node:crypto");
+    const guesses = [
+      createHash("sha256").update(`${salt}\n192.0.2.77`).digest("hex"),
+      createHmac("sha256", `\n${salt}`).update("192.0.2.77").digest("hex"),
+    ];
+    for (const g of guesses) assert.notEqual(await mark(a), `source:${g}`);
+    assert.equal(await mark(a), `source:${createHmac("sha256", `${HASH_KEY}\n${salt}`).update("192.0.2.77").digest("hex")}`);
+    await a.mf.dispose();
+    await b.mf.dispose();
   });
 });

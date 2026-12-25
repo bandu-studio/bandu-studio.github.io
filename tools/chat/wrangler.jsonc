@@ -1,6 +1,6 @@
 // 部署设置。这里不放账号编号和密钥。
-// database_id 是占位：上线时 wrangler d1 create bandu-chat 拿到真编号再填，填好的不提交。
-// 密钥用 wrangler secret put 设：ADMIN_KEY、RESEND_API_KEY、MAIL_FROM、WAKE_URL。
+// database_id 是占位。部署前用 make-config.mjs 另出一份填了真编号的配置，那一份不进仓库。
+// 密钥用 wrangler secret put 设：ADMIN_KEY、HASH_KEY、RESEND_API_KEY、MAIL_FROM、WAKE_URL。
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "bandu-chat",
