@@ -99,6 +99,10 @@ button.primary, button.quiet { min-height: 44px; padding: 0 18px; border-radius:
 button.primary { flex: 1; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); }
 button.quiet { border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
 button:disabled { cursor: default; border-color: var(--border) !important; background: var(--muted-bg) !important; color: var(--muted) !important; }
+.card.leaving { background: var(--muted-bg); }
+.card.leaving > :not(.undo) { opacity: 0.45; }
+.undo { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.undo span { font-weight: 600; color: var(--ink-2); }
 .result { margin: 8px 0 0; font-size: 13px; color: var(--ok-ink); }
 .result.failed { color: var(--bad-ink); }
 .result:empty { display: none; }
@@ -119,6 +123,7 @@ export const APP_JS = String.raw`"use strict";
 (function () {
   var TITLE = "半渡网站留言";
   var SHOWN = 3; // 每条往来默认露最近几句
+  var HOLD = 5000; // 点了「不回」，过这么久才发出去，中间能撤回
   var LOGGED_OUT = "这台设备还没登录";
   var $ = function (s, root) { return (root || document).querySelector(s); };
   var note = $("#note");
@@ -211,7 +216,7 @@ export const APP_JS = String.raw`"use strict";
   var WHO = { auto: "当场回的", us: "春卷回的" };
 
   function makeCard(id) {
-    var c = { id: id, node: el("article", "card"), open: false, busy: false, done: false, shown: null, item: null };
+    var c = { id: id, node: el("article", "card"), open: false, held: null, busy: false, done: false, shown: null, item: null };
     c.node.dataset.conversation = id;
     var head = el("div", "head");
     c.tag = el("span", "tag");
@@ -238,13 +243,17 @@ export const APP_JS = String.raw`"use strict";
     var typed = function () { grow(c.text); remember(c); };
     c.text.addEventListener("input", typed);
     c.subject.addEventListener("input", typed);
-    var actions = el("div", "actions");
+    var actions = c.actions = el("div", "actions");
     c.send = button("primary", "发送", function () { act(c, "send"); });
     c.skip = button("quiet", "不回", function () { act(c, "skip"); });
     actions.append(c.send, c.skip);
+    c.undo = el("div", "undo");
+    c.undo.hidden = true;
+    c.undo.setAttribute("role", "status");
+    c.undo.append(el("span", "", "5 秒后标成不回"), button("quiet", "撤回", function () { unhold(c); }));
     c.result = el("p", "result");
     c.result.setAttribute("role", "status");
-    c.node.append(head, c.thread, c.later, c.warning, c.hint, c.subject, c.text, actions, c.result);
+    c.node.append(head, c.thread, c.later, c.warning, c.hint, c.subject, c.text, actions, c.undo, c.result);
     return c;
   }
 
@@ -300,7 +309,7 @@ export const APP_JS = String.raw`"use strict";
     c.later.hidden = !later;
     c.later.textContent = "拟稿以后，客人又说了 " + later + " 句";
 
-    if (c.busy || c.done) return;
+    if (c.held || c.busy || c.done) return; /* 等着撤回的卡片，刷新不碰它 */
     var latest = draft && draft.id;
     if (c.shown === null && c.filled === undefined) {
       /* 第一次画：有没发出去的字就放回来 */
@@ -336,7 +345,7 @@ export const APP_JS = String.raw`"use strict";
   }
 
   function act(c, what) {
-    if (c.busy || c.done) return;
+    if (c.held || c.busy || c.done) return;
     var messages = c.item.messages;
     var body = {
       conversation: c.id,
@@ -348,7 +357,32 @@ export const APP_JS = String.raw`"use strict";
       body.subject = c.subject.value;
       if (!body.text.trim()) { say(c, "先写点什么。", true); return; }
       remember(c);
-    }
+      submit(c, what, body);
+    } else hold(c, body);
+  }
+
+  /* 「不回」先不发：卡片变灰等 5 秒。发的是点的那一刻看到的东西。页面关了计时器跟着没了，就当没点 */
+  function hold(c, body) {
+    lock(c, true);
+    say(c, "");
+    c.node.classList.add("leaving");
+    c.actions.hidden = true;
+    c.undo.hidden = false;
+    c.held = setTimeout(function () { unhold(c); submit(c, "skip", body); }, HOLD);
+  }
+
+  function unhold(c) {
+    clearTimeout(c.held);
+    c.held = null;
+    c.node.classList.remove("leaving");
+    c.actions.hidden = false;
+    c.undo.hidden = true;
+    lock(c, false);
+  }
+
+  function dropHeld() { cards.forEach(function (c) { if (c.held) unhold(c); }); }
+
+  function submit(c, what, body) {
     c.busy = true;
     lock(c, true);
     say(c, what === "send" ? "正在发…" : "正在记…");
@@ -394,7 +428,7 @@ export const APP_JS = String.raw`"use strict";
     });
     /* 办完的、正在发的、还有没发出去的字的，后端不再列了也留着 */
     cards.forEach(function (c) {
-      if (listed.has(c.id) || c.done || c.busy) return;
+      if (listed.has(c.id) || c.held || c.done || c.busy) return;
       if (saved(c.id) || c.node.contains(document.activeElement)) {
         c.gone = true;
         c.warning.hidden = false;
@@ -471,6 +505,7 @@ export const APP_JS = String.raw`"use strict";
   var asked = 0;
   function loggedOut() {
     clearInterval(timer);
+    dropHeld();
     $("#desk").hidden = true;
     document.title = TITLE;
     note.textContent = LOGGED_OUT;
@@ -526,6 +561,9 @@ export const APP_JS = String.raw`"use strict";
       box.hidden = false;
     });
   });
+
+  /* 离开这一页（包括切到别的网址又退回来），还没发的「不回」作废 */
+  window.addEventListener("pagehide", dropHeld);
 
   note.textContent = "正在打开…";
   timer = setInterval(refresh, 15000);

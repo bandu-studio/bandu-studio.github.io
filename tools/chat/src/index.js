@@ -2,7 +2,7 @@
 import blocklist from "../../edge/src/blocklist.json";
 import { makeMatcher } from "../../edge/src/cidr.js";
 import { AGENT_RE, ASNS, LINK, MESSAGE } from "../../edge/src/rules.js";
-import { desk, draftRoutes, dropDraft, logoutAll, newLogin, status, sweep } from "./desk.js";
+import { UNDRAFTED, desk, draftRoutes, dropDraft, logoutAll, newLogin, status, sweep } from "./desk.js";
 import { Reply, body, bump, find, hex, json, letter, mask, newToken, number, random, replyText, salted, sameKey, today } from "./lib.js";
 import { detect } from "./match.js";
 import { FALLBACK, FULL, GONE, OOPS, SCRIPTS } from "./replies.js";
@@ -34,7 +34,7 @@ async function claim(env, conversation) {
   const now = Date.now();
   return env.DB.prepare(
     "UPDATE conversations SET woke_at = ?2, wake_pending = 0 WHERE id = ?1 AND wake_pending = 1 AND woke_at <= ?3 " +
-      "AND EXISTS (SELECT 1 FROM messages WHERE conversation_id = ?1 AND role = 'guest' AND handled = 0) RETURNING id",
+      `AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = ?1 AND m.role = 'guest' AND m.handled = 0 AND ${UNDRAFTED}) RETURNING id`,
   )
     .bind(conversation, now, now - QUIET)
     .first();
@@ -240,14 +240,14 @@ const admin = {
   // 给定时检查用：只回最新一条没处理的客人消息是第几条、什么时候来的，不带会话号和内容
   "GET /admin/pending": async (_request, env) => {
     const row = await env.DB.prepare(
-      "SELECT seq, created_at AS at FROM messages WHERE handled = 0 AND role = 'guest' ORDER BY seq DESC LIMIT 1",
+      `SELECT seq, created_at AS at FROM messages m WHERE handled = 0 AND role = 'guest' AND ${UNDRAFTED} ORDER BY seq DESC LIMIT 1`,
     ).first();
     return { seq: row?.seq ?? 0, at: row?.at ?? 0 };
   },
 
   "GET /admin/new": async (_request, env) => {
     const { results } = await env.DB.prepare(
-      "SELECT seq, conversation_id, text, created_at AS at FROM messages WHERE handled = 0 AND role = 'guest' ORDER BY seq LIMIT 500",
+      `SELECT seq, conversation_id, text, created_at AS at FROM messages m WHERE handled = 0 AND role = 'guest' AND ${UNDRAFTED} ORDER BY seq LIMIT 500`,
     ).all();
     const groups = new Map();
     for (const { conversation_id: id, ...m } of results) {
@@ -382,7 +382,7 @@ export default {
     ]);
     const { results } = await env.DB.prepare(
       "SELECT id FROM conversations c WHERE wake_pending = 1 AND woke_at <= ?1 AND EXISTS " +
-        "(SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.role = 'guest' AND m.handled = 0) ORDER BY updated_at LIMIT 40",
+        `(SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.role = 'guest' AND m.handled = 0 AND ${UNDRAFTED}) ORDER BY updated_at LIMIT 40`,
     )
       .bind(now - QUIET)
       .all();

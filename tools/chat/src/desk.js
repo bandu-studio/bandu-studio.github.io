@@ -53,6 +53,10 @@ export const sweep = (env, now) => [
 export const dropDraft = (env, conversation) =>
   env.DB.prepare("DELETE FROM drafts WHERE conversation_id = ?1 AND status = '等着'").bind(conversation);
 
+/** 接在查客人消息的条件后面：等着的稿子拟到了的那几句，不再列、不再叫。m 是 messages 的别名 */
+export const UNDRAFTED =
+  "NOT EXISTS (SELECT 1 FROM drafts d WHERE d.conversation_id = m.conversation_id AND d.status = '等着' AND d.upto >= m.seq)";
+
 const locked = async (env, conversation) =>
   Boolean(await env.DB.prepare("SELECT 1 FROM desk_locks WHERE conversation_id = ?1 AND at > ?2").bind(conversation, Date.now() - LOCK_FOR).first());
 
@@ -85,11 +89,13 @@ export const draftRoutes = {
     const { id } = await find(env, input.conversation);
     if (await locked(env, id)) throw new Reply(409, "回话页正在发这个会话，过几秒再存。");
     const now = Date.now();
+    // 看到第几条给大了，以后来的话会被当成拟过稿。最多记到这个会话现在的最后一条
+    const { last } = await env.DB.prepare("SELECT COALESCE(MAX(seq), 0) AS last FROM messages WHERE conversation_id = ?1").bind(id).first();
     await env.DB.batch([
       dropDraft(env, id),
       env.DB.prepare(
         "INSERT INTO drafts (conversation_id, upto, kind, subject, text, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
-      ).bind(id, input.upto, input.kind, subject, text, now),
+      ).bind(id, Math.min(input.upto, last), input.kind, subject, text, now),
     ]);
     return { ok: true };
   },
@@ -340,13 +346,15 @@ export async function status(request, env) {
   const late = unseen.results.filter((r) => r.at <= now - 60 * MINUTE).length;
   const mine = waiting ? `${waiting} 条等您回，最久的等了 ${lasted(now - oldest)}` : "";
   const problem = late ? `${late} 条客人的话满 60 分钟，春卷还没看` : "";
+  // 满 60 分钟的里面，最早那一句就是上面的 oldest
+  const problems = late ? [{ title: "客人的话没人看", detail: problem, since: iso(Math.min(...unseen.results.map((r) => r.at))), link: `${origin}/desk` }] : [];
   return json({
     block: "inbox",
     updated_at: iso(now),
     state: late ? "bad" : waiting ? "warn" : "ok",
     headline: [mine, problem].filter(Boolean).join("。其中 ") || "没有等您回的",
     summary: [],
-    problems: problem ? [problem] : [],
+    problems,
     detail_url: `${origin}/desk`,
     data: { waiting_count: waiting, oldest_waiting_at: oldest === null ? null : iso(oldest) },
   });

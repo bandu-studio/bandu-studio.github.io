@@ -24,7 +24,7 @@ const STATUS = "test-status-key-0123456789abcde";
 const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)";
 const MINUTE = 60_000;
 
-async function start({ vars = {}, schema = SCHEMA, port } = {}) {
+async function start({ vars = {}, schema = SCHEMA, port, onWake } = {}) {
   const seen = { mail: [] };
   const hook = { resend: 200, delay: 0 };
   const mf = new Miniflare(
@@ -37,7 +37,12 @@ async function start({ vars = {}, schema = SCHEMA, port } = {}) {
       d1Databases: ["DB"],
       bindings: { ADMIN_KEY: KEY, HASH_KEY: "test-hash-key-0123456789abcdefg", STATUS_KEY: STATUS, RESEND_API_KEY: "re_test", MAIL_FROM: "chat@example.com", ...vars },
       async outboundService(request) {
-        if (new URL(request.url).hostname !== "api.resend.com") return new Response("unexpected", { status: 500 });
+        const { hostname } = new URL(request.url);
+        if (hostname === "wake.example.com" && onWake) {
+          onWake();
+          return new Response("ok");
+        }
+        if (hostname !== "api.resend.com") return new Response("unexpected", { status: 500 });
         await new Promise((ok) => setTimeout(ok, hook.delay));
         seen.mail.push(await request.json());
         return new Response("{}", { status: hook.resend });
@@ -398,6 +403,78 @@ describe("稿子和发送", () => {
   });
 });
 
+describe("拟过稿的话不再列、不再叫", () => {
+  let w, hooks = 0;
+  const cron = async () => (await w.mf.getWorker()).scheduled({ cron: "*/10 * * * *" });
+  const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const until = async (check) => {
+    for (let i = 0; i < 200; i++) {
+      if (await check()) return true;
+      await pause(30);
+    }
+    return false;
+  };
+  before(async () => (w = await start({ vars: { WAKE_URL: "https://wake.example.com/hook" }, onWake: () => (hooks += 1) })));
+  after(() => w.mf.dispose());
+  const pending = async () => (await w.admin("GET", "/admin/pending")).data.seq;
+  const listed = async (g) => (await w.admin("GET", "/admin/new")).data.conversations.find((c) => c.conversation === g.id)?.messages.map((m) => m.text);
+  /** 当作这个会话还欠着一次叫醒，离上次也够久了 */
+  const owe = (g) => w.db.prepare("UPDATE conversations SET wake_pending = 1, woke_at = 0 WHERE id = ?1").bind(g.id).run();
+  const reset = () => w.db.prepare("UPDATE messages SET handled = 1").run();
+
+  test("new 和 pending：稿子拟到的不列，之后说的照列；稿子收掉前的不受影响", async () => {
+    await reset();
+    const g = await w.guest("a@example.com", "第一句", "第二句");
+    const upto = await g.last();
+    assert.deepEqual(await listed(g), ["第一句", "第二句"]);
+    await w.draft(g, "稿");
+    assert.equal(await listed(g), undefined);
+    assert.equal(await pending(), 0);
+    await g.say("第三句");
+    assert.deepEqual(await listed(g), ["第三句"]);
+    assert.ok((await pending()) > upto);
+  });
+
+  test("只拟到一半：后面的那句照列", async () => {
+    await reset();
+    const g = await w.guest("b@example.com", "前一句");
+    const upto = await g.last();
+    await g.say("后一句");
+    await w.draft(g, "稿", { upto });
+    assert.deepEqual(await listed(g), ["后一句"]);
+  });
+
+  test("看到第几条给大了，也挡不住以后来的话", async () => {
+    await reset();
+    const g = await w.guest("c@example.com", "问");
+    await w.draft(g, "稿", { upto: 999999 });
+    assert.equal(await listed(g), undefined);
+    await g.say("又问");
+    assert.deepEqual(await listed(g), ["又问"]);
+  });
+
+  test("叫醒和定时补叫：拟过稿的不叫，之后又说了照叫", async () => {
+    await reset();
+    const g = await w.guest("d@example.com", "问");
+    assert.ok(await until(() => hooks > 0));
+    await pause(500);
+    await w.db.prepare("UPDATE conversations SET wake_pending = 0").run();
+    await w.draft(g, "稿");
+    await owe(g);
+    const count = hooks;
+    await cron();
+    await pause(500);
+    assert.equal(hooks, count, "拟过稿的不补叫");
+    await w.db.prepare("UPDATE conversations SET woke_at = 0 WHERE id = ?1").bind(g.id).run();
+    await g.say("稿子以后的话");
+    assert.ok(await until(() => hooks === count + 1), "当场叫");
+    await pause(300);
+    await owe(g);
+    await cron();
+    assert.ok(await until(() => hooks === count + 2), "定时补叫");
+  });
+});
+
 describe("给状态页的一行", () => {
   let w;
   before(async () => (w = await start()));
@@ -452,7 +529,11 @@ describe("给状态页的一行", () => {
     assert.equal(now.state, "bad");
     assert.equal(now.data.waiting_count, 2, "数会话，不数句数");
     near(now.data.oldest_waiting_at, 61);
-    assert.deepEqual(now.problems, ["1 条客人的话满 60 分钟，春卷还没看"]);
+    assert.equal(now.problems.length, 1);
+    const [problem] = now.problems;
+    assert.deepEqual(Object.keys(problem), ["title", "detail", "since", "link"]);
+    assert.deepEqual([problem.title, problem.detail, problem.link], ["客人的话没人看", "1 条客人的话满 60 分钟，春卷还没看", `${HOME}/desk`]);
+    near(problem.since, 61);
     assert.equal(now.headline, "2 条等您回，最久的等了 1 小时。其中 1 条客人的话满 60 分钟，春卷还没看");
     assert.ok(!/悄悄话|稿子里|secret|@|\*\*\*/.test(JSON.stringify(now)));
     assert.ok(!JSON.stringify(now).includes(a.id) && !JSON.stringify(now).includes(b.id));
