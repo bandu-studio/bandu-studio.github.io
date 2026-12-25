@@ -1,0 +1,24 @@
+// 部署设置。这里不放账号编号和密钥。
+// database_id 是占位：上线时 wrangler d1 create bandu-chat 拿到真编号再填，填好的不提交。
+// 密钥用 wrangler secret put 设：ADMIN_KEY、RESEND_API_KEY、MAIL_FROM、WAKE_URL。
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bandu-chat",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "send_metrics": false,
+  // 不开运行日志
+  "observability": { "enabled": false },
+  "routes": [{ "pattern": "chat.chunjuan.art", "custom_domain": true }],
+  "d1_databases": [{ "binding": "DB", "database_name": "bandu-chat", "database_id": "00000000-0000-0000-0000-000000000000" }],
+  // 每天删一次 90 天没有来往的会话
+  "triggers": { "crons": ["17 19 * * *"] },
+  "vars": {
+    "ALLOWED_ORIGIN": "https://bandu.studio",
+    "LIMIT_EMAIL_PER_DAY": "20",
+    "LIMIT_SOURCE_STARTS_PER_DAY": "5",
+    "LIMIT_SITE_PER_DAY": "300"
+  }
+}

@@ -26,6 +26,8 @@ DATA = CONTACT / "data" / "contact.json"
 PAGE = CONTACT / "index.html"
 CSS = CONTACT / "contact.css"
 JS = CONTACT / "contact.js"
+CHAT_CSS = CONTACT / "chat.css"
+CHAT_JS = CONTACT / "chat.js"
 MEDIA = CONTACT / "media"
 SHARE = CONTACT / "img" / "share.jpg"
 
@@ -96,6 +98,42 @@ def account(a) -> str:
     return f'<li>{name}<span class="value">{esc(a["plain"])}</span></li>'
 
 
+def chat_section(c) -> str:
+    """网页聊天框。开关没开时什么都不出。整段先藏着，chat.js 跑起来才露面：没有脚本就当没有。"""
+    if not c or not c.get("enabled"):
+        return ""
+    offline = esc(c["offline"])
+    terms = "".join(f"\n        <li>{esc(t)}</li>" for t in c["terms"])
+    return f"""<link rel="stylesheet" href="chat.css?v={asset_hash(CHAT_CSS)}">
+<section class="part chat" id="chat" aria-labelledby="h-chat" data-api="{esc(c["api"])}" hidden>
+  <h2 id="h-chat">{esc(c["title"])}</h2>
+  <p class="chat-lead">{esc(c["lead"])}</p>
+  <p class="chat-offline" role="status" hidden>{offline}</p>
+  <form class="chat-start" novalidate>
+    <input type="email" name="email" placeholder="{esc(c["email_hint"])}" aria-label="邮箱" autocomplete="email" maxlength="254">
+    <label class="chat-agree"><input type="checkbox" name="agree"><span>{esc(c["agree"])}</span></label>
+    <details>
+      <summary>{esc(c["more"])}</summary>
+      <ul>{terms}
+      </ul>
+    </details>
+    <button type="submit">{esc(c["start"])}</button>
+  </form>
+  <div class="chat-room" hidden>
+    <ol class="chat-log" aria-live="polite"></ol>
+    <form class="chat-send">
+      <textarea name="text" rows="3" placeholder="{esc(c["input_hint"])}" aria-label="消息"></textarea>
+      <button type="submit">{esc(c["send"])}</button>
+    </form>
+    <button class="chat-forget" type="button">{esc(c["forget"])}</button>
+  </div>
+  <p class="chat-error" role="alert" hidden></p>
+</section>
+<script src="chat.js?v={asset_hash(CHAT_JS)}" defer></script>
+
+"""
+
+
 def render(data, site) -> str:
     base = site["url"].rstrip("/") + "/contact/"
     page = PAGE_TMPL.format(
@@ -109,6 +147,7 @@ def render(data, site) -> str:
         find_title=esc(data["find_title"]), find_lead=esc(data["find_lead"]),
         accounts="".join("\n    " + account(a) for a in data["accounts"]),
         tips="".join(f"<p>{phrases(t)}</p>" for t in data["tips"]),
+        chat=chat_section(data.get("chat")),
     )
     return site_mod.fill(page, site, "/contact/")
 
@@ -159,7 +198,7 @@ PAGE_TMPL = """<!doctype html>
   </dl>
 </section>
 
-<section class="part" aria-labelledby="h-find">
+{chat}<section class="part" aria-labelledby="h-find">
   <h2 id="h-find">{find_title}</h2>
   <p class="find-lead">{find_lead}</p>
   <ul class="accounts">{accounts}
@@ -219,6 +258,9 @@ def check(data, site) -> list[str]:
     for a in data["accounts"]:
         if a.get("number") and not a.get("url", "").startswith("https://"):
             bad.append(f"{a['name']} 缺 https 开头的主页链接")
+    chat = data.get("chat") or {}
+    if chat.get("enabled") and not chat.get("api", "").startswith("https://"):
+        bad.append("聊天框的后端地址要以 https:// 开头")
     return bad + site_mod.stats_problems(site)
 
 

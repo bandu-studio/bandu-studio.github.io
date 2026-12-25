@@ -5,3 +5,8 @@ docs/用词表.md
 .readable-writing.json
 __pycache__/
 .DS_Store
+# 聊天后端的依赖、本地数据库和本机密钥
+tools/chat/node_modules/
+tools/chat/dist/
+tools/chat/.wrangler/
+tools/chat/.dev.vars

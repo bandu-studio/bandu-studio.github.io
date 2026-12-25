@@ -1,5 +1,5 @@
 {
-  "说明": "「找我聊」页的正本。改完跑 python3 tools/build_contact.py build，再跑 check。这一页不写价钱，不放微信号和二维码，不写做片用的工具和模型名。cards 里 film 是视频页上那条片的英文名，封面用 video/img/ 里的同名图。没有 film 的卡片放录屏，占一整行，读 contact/media/<video>-wide 和 -narrow 两份。",
+  "说明": "「找我聊」页的正本。改完跑 python3 tools/build_contact.py build，再跑 check。这一页不写价钱，不放微信号和二维码，不写做片用的工具和模型名。cards 里 film 是视频页上那条片的英文名，封面用 video/img/ 里的同名图。没有 film 的卡片放录屏，占一整行，读 contact/media/<video>-wide 和 -narrow 两份。chat 是网页聊天框，后端在 tools/chat/，enabled 为 false 时页面上没有它。",
   "title": "找我聊",
   "lead": "想做片，想把 AI 用进自己的活，或者在做少儿 AI 教育，都可以来聊。",
   "cards_title": "看看做过的",
@@ -16,6 +16,28 @@
     {"name": "搭一条流水线", "text": "要长期、成批出片，就照你的业务搭一条，再教会你用。"},
     {"name": "少儿 AI 教育", "text": "你在做这方面的课或内容，也来聊，看看能一起做点什么。"}
   ],
+  "chat": {
+    "enabled": false,
+    "api": "https://chat.chunjuan.art",
+    "title": "直接在这里聊",
+    "lead": "留个邮箱，就能和春卷说话。它是个 AI，常见的事当场答，别的我自己看，回到你邮箱。",
+    "email_hint": "你的邮箱，只用来回你",
+    "agree": "我同意把邮箱和聊天内容存在境外的服务器上。",
+    "more": "怎么存、怎么删",
+    "terms": [
+      "谁在收：半渡旅人。有事在这里说，或者去平台上发私信。",
+      "存什么：你填的邮箱，你打的字。",
+      "为什么存：只用来回你，不群发，不给别人。",
+      "存在哪：Cloudflare 和 Resend 的服务器，两家都是美国公司。",
+      "存多久：90 天没有来往就删。",
+      "怎么删：点聊天框里的「删掉我的记录」，当场删。"
+    ],
+    "start": "开始聊",
+    "input_hint": "说说你想做什么。请不要发证件和账户的号码。",
+    "send": "发送",
+    "forget": "删掉我的记录",
+    "offline": "现在连不上，先去平台上给「半渡旅人」发私信。"
+  },
   "find_title": "在哪找我",
   "find_lead": "四个平台都叫「半渡旅人」，发私信给我。",
   "accounts": [
