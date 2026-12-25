@@ -26,6 +26,7 @@ describe("回话命令", () => {
           req.url === "/admin/new" ? { conversations: [{ conversation: "abc", last: 7, messages: [{ seq: 7, at: 0, text: EVIL }] }] }
           : req.url.startsWith("/admin/conversation") ? { conversation: "abc", messages: [{ seq: 7, at: 0, role: "guest", text: EVIL }, { seq: 8, at: 0, role: "us", text: "好", mail: "没发" }] }
           : req.url === "/admin/reply" ? { ok: true, mail: "发了" }
+          : req.url === "/admin/done" ? { ok: true, done: 2 }
           : { deleted: 1 };
         res.end(JSON.stringify(data));
       });
@@ -80,6 +81,17 @@ describe("回话命令", () => {
     for (const args of [["reply", "abc", "直接写话"], ["reply", "abc", "7", "不存在的文件"], ["reply", "abc", "7"], ["delete"], ["whatever"], []]) {
       assert.equal((await run(...args)).code, 1, args.join(" "));
     }
+    assert.equal(seen.length, 0);
+  });
+
+  test("done：好样本和坏样本", async () => {
+    seen = [];
+    const r = await run("done", "abc", "7");
+    assert.equal(r.code, 0);
+    assert.match(r.stdout, /标好了 2 条/);
+    assert.deepEqual([seen[0].method, seen[0].url, seen[0].body], ["POST", "/admin/done", { conversation: "abc", upto: 7 }]);
+    seen = [];
+    for (const args of [["done"], ["done", "abc"], ["done", "abc", "七"], ["done", "abc", "-1"]]) assert.equal((await run(...args)).code, 1, args.join(" "));
     assert.equal(seen.length, 0);
   });
 

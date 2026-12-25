@@ -57,7 +57,16 @@
   }
   function fine() { offline.hidden = true; error.hidden = true; }
 
+  // 删记录要点两下：第一下换字，5 秒没点第二下就变回去
+  var forget = $('.chat-forget'), label = forget.textContent, armed = 0;
+  function disarm() {
+    clearTimeout(armed);
+    armed = 0;
+    forget.textContent = label;
+  }
+
   function enter(t) {
+    disarm();
     turn++;
     token = t;
     last = 0;
@@ -167,12 +176,17 @@
     });
   });
 
-  $('.chat-forget').addEventListener('click', function () {
-    var button = this;
-    button.disabled = true;
+  forget.addEventListener('click', function () {
+    if (!armed) {
+      forget.textContent = forget.getAttribute('data-again');
+      armed = setTimeout(disarm, 5000);
+      return;
+    }
+    disarm();
+    forget.disabled = true;
     fine();
     call('POST', '/forget', null, token).then(function (r) {
-      button.disabled = false;
+      forget.disabled = false;
       if (r.status === 200 || r.status === 401) { previous = ''; input.value = ''; leave(); }
       else complain(r);
     });

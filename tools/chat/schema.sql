@@ -7,7 +7,9 @@ CREATE TABLE IF NOT EXISTS conversations (
   updated_at INTEGER NOT NULL,      -- 最后一条消息的时间，90 天清理看它
   polled_at INTEGER NOT NULL,       -- 客人最后一次来取消息
   sent_scripts INTEGER NOT NULL DEFAULT 0,  -- 哪几份稿子发过了，按位记
-  said_fallback INTEGER NOT NULL DEFAULT 0
+  said_fallback INTEGER NOT NULL DEFAULT 0,
+  woke_at INTEGER NOT NULL DEFAULT 0,      -- 上一次为这个会话叫醒我们的时间
+  wake_pending INTEGER NOT NULL DEFAULT 0  -- 上次叫醒以后又来了话，还没叫
 );
 CREATE INDEX IF NOT EXISTS conversations_updated ON conversations (updated_at);
 CREATE INDEX IF NOT EXISTS conversations_email ON conversations (email);

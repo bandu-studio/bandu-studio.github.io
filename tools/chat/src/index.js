@@ -8,6 +8,7 @@ import { FALLBACK, FULL, GONE, OOPS, SCRIPTS } from "./replies.js";
 const DAY = 86_400_000;
 const KEEP = 90 * DAY;
 const ONLINE = 120_000; // 两分钟内来取过消息，算还在看
+const QUIET = 5 * 60_000; // 同一个会话这么久内只叫醒一次
 const BITS = { howto: 1, order: 2, company: 4, kids: 8 };
 const blocked = makeMatcher(blocklist.merged);
 
@@ -62,8 +63,8 @@ async function salted(env, now) {
   return async (s) => hex(await sha256(`${salt}\n${s}`));
 }
 
-/** 计数加一。已经到上限就抛「今天满了」。一条语句做完，并发时不会超。 */
-async function count(env, now, key, limit) {
+/** 计数加一，返回加上没有。到了上限就不加。一条语句做完，并发时不会超。 */
+async function bump(env, now, key, limit) {
   const row =
     limit > 0 &&
     (await env.DB.prepare(
@@ -72,7 +73,12 @@ async function count(env, now, key, limit) {
     )
       .bind(today(now), key, limit)
       .first());
-  if (!row) throw new Reply(429, FULL);
+  return Boolean(row);
+}
+
+/** 给客人限量用：到了上限就抛「今天满了」。 */
+async function count(env, now, key, limit) {
+  if (!(await bump(env, now, key, limit))) throw new Reply(429, FULL);
 }
 
 async function session(request, env) {
@@ -82,23 +88,35 @@ async function session(request, env) {
   return row;
 }
 
-function wake(env, ctx, conversation) {
+/**
+ * 叫醒我们。每叫一次都要花钱：同一个会话 5 分钟内只叫一次，全站每天有上限。
+ * 没轮到的记在 wake_pending 上，由定时任务补。先占位再发，同时进来也只叫一次。
+ */
+async function wake(env, conversation) {
   if (!env.WAKE_URL) return;
-  ctx.waitUntil(
-    (async () => {
-      try {
-        const res = await fetch(env.WAKE_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ conversation }),
-          signal: AbortSignal.timeout(5000),
-        });
-        if (!res.ok) console.log("叫醒失败", res.status);
-      } catch (error) {
-        console.log("叫醒失败", error?.name);
-      }
-    })(),
-  );
+  const now = Date.now();
+  const claimed = await env.DB.prepare(
+    "UPDATE conversations SET woke_at = ?2, wake_pending = 0 WHERE id = ?1 AND wake_pending = 1 AND woke_at <= ?3 RETURNING id",
+  )
+    .bind(conversation, now, now - QUIET)
+    .first();
+  if (!claimed) return;
+  if (!(await bump(env, now, "wake", number(env.LIMIT_WAKE_PER_DAY, 40)))) {
+    // 今天叫够了。留着记号，明天人还没看到就补
+    await env.DB.prepare("UPDATE conversations SET wake_pending = 1 WHERE id = ?1").bind(conversation).run();
+    return;
+  }
+  try {
+    const res = await fetch(env.WAKE_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ conversation }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) console.log("叫醒失败", res.status);
+  } catch (error) {
+    console.log("叫醒失败", error?.name);
+  }
 }
 
 /** 挑当场回的那一句。用带条件的更新占位，两条消息同时进来也只发一次。 */
@@ -137,7 +155,7 @@ const guest = {
     const now = Date.now();
     const hash = await salted(env, now);
     const source = await hash(request.headers.get("CF-Connecting-IP") ?? "");
-    await count(env, now, `source:${source}`, number(env.LIMIT_SOURCE_STARTS_PER_DAY, 5));
+    await count(env, now, `source:${source}`, number(env.LIMIT_SOURCE_STARTS_PER_DAY, 20));
     const token = newToken();
     await env.DB.prepare("INSERT INTO conversations (id, token, email, created_at, updated_at, polled_at) VALUES (?1, ?2, ?3, ?4, ?4, ?4)")
       .bind(hex(random(8)), token, address, now)
@@ -157,9 +175,9 @@ const guest = {
     await count(env, now, "site", number(env.LIMIT_SITE_PER_DAY, 300));
     await env.DB.batch([
       insert(env, conversation.id, "guest", text, now),
-      env.DB.prepare("UPDATE conversations SET updated_at = ?2 WHERE id = ?1").bind(conversation.id, now),
+      env.DB.prepare("UPDATE conversations SET updated_at = ?2, wake_pending = 1 WHERE id = ?1").bind(conversation.id, now),
     ]);
-    wake(env, ctx, conversation.id);
+    ctx.waitUntil(wake(env, conversation.id).catch((error) => console.log("叫醒失败", error?.name)));
     const answer = await autoReply(env, conversation.id, text);
     if (answer) await insert(env, conversation.id, "auto", answer, now).run();
     return { ok: true };
@@ -263,6 +281,19 @@ const admin = {
     return { ok: true, mail: status };
   },
 
+  // 看过了、不用回的。只改记号，不给客人发任何东西
+  "POST /admin/done": async (request, env) => {
+    const input = await body(request);
+    if (!Number.isInteger(input.upto)) throw new Reply(400, "要给看到第几条。");
+    const conversation = await find(env, input.conversation);
+    const { results } = await env.DB.prepare(
+      "UPDATE messages SET handled = 1 WHERE conversation_id = ?1 AND role = 'guest' AND handled = 0 AND seq <= ?2 RETURNING seq",
+    )
+      .bind(conversation.id, input.upto)
+      .all();
+    return { ok: true, done: results.length };
+  },
+
   "POST /admin/delete": async (request, env) => {
     const { conversation, email } = await body(request);
     const [column, value] =
@@ -319,6 +350,7 @@ export default {
     }
   },
 
+  // 每 10 分钟一次：清掉过期的，补上没叫的。人已经看过的不再叫
   async scheduled(_event, env) {
     const now = Date.now();
     await env.DB.batch([
@@ -326,5 +358,12 @@ export default {
       env.DB.prepare("DELETE FROM counters WHERE day < ?1").bind(today(now)),
       env.DB.prepare("DELETE FROM salts WHERE day < ?1").bind(today(now)),
     ]);
+    const { results } = await env.DB.prepare(
+      "SELECT id FROM conversations c WHERE wake_pending = 1 AND woke_at <= ?1 AND EXISTS " +
+        "(SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.role = 'guest' AND m.handled = 0) ORDER BY updated_at LIMIT 40",
+    )
+      .bind(now - QUIET)
+      .all();
+    for (const { id } of results) await wake(env, id);
   },
 };

@@ -36,8 +36,9 @@ npx wrangler dev --var ADMIN_KEY:随便一串至少24位的字 --var ALLOWED_ORI
 | `WAKE_URL` | 有新消息时请求的网址 | 接收方给出 |
 | `ALLOWED_ORIGIN` | 允许调用的网页，已写好 | `wrangler.jsonc` |
 | `LIMIT_EMAIL_PER_DAY` | 一个邮箱每天几条，已写 20 | `wrangler.jsonc` |
-| `LIMIT_SOURCE_STARTS_PER_DAY` | 一个来源每天新开几次，已写 5 | `wrangler.jsonc` |
+| `LIMIT_SOURCE_STARTS_PER_DAY` | 一个来源每天新开几次，已写 20 | `wrangler.jsonc` |
 | `LIMIT_SITE_PER_DAY` | 全站每天几条，已写 300 | `wrangler.jsonc` |
+| `LIMIT_WAKE_PER_DAY` | 全站每天叫醒几次，已写 40 | `wrangler.jsonc` |
 
 中间四个密钥类的用 `wrangler secret put <名字>` 设。部署前先建表：
 
@@ -48,3 +49,8 @@ npx wrangler d1 execute bandu-chat --remote --file schema.sql
 回话的那台机器另写一个配置文件，内容和权限见 `admin.mjs` 开头。
 
 按天算的限量，一天从北京时间零点起。
+
+## 叫醒
+
+同一个会话 5 分钟内只叫一次。没轮到的由定时任务补，每 10 分钟一次。
+所以连发的后几句，最迟大约 15 分钟后叫到。已经回过或标过处理的不补。

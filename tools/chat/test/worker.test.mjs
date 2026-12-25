@@ -198,7 +198,7 @@ describe("给我们用的接口", () => {
   after(() => w.mf.dispose());
 
   test("没密钥、密钥错都拒", async () => {
-    for (const [method, path] of [["GET", "/admin/new"], ["GET", "/admin/conversation?id=x"], ["POST", "/admin/reply"], ["POST", "/admin/delete"]]) {
+    for (const [method, path] of [["GET", "/admin/new"], ["GET", "/admin/conversation?id=x"], ["POST", "/admin/reply"], ["POST", "/admin/done"], ["POST", "/admin/delete"]]) {
       for (const token of [undefined, "wrong", `${KEY}x`, KEY.slice(0, -1)]) {
         assert.equal((await w.call(method, path, { token, origin: null, body: method === "POST" ? {} : undefined })).status, 401, `${path} ${token}`);
       }
@@ -255,6 +255,39 @@ describe("给我们用的接口", () => {
     assert.equal((await w.admin("GET", "/admin/nothing")).status, 404);
   });
 
+  test("done：标成处理过，不给客人发任何话", async () => {
+    const t = await w.open("done@example.com");
+    await w.say(t, "前一句");
+    const id = await w.idOf(t);
+    const [first] = await w.poll(t);
+    await w.say(t, "后一句");
+    await w.db.prepare("UPDATE conversations SET polled_at = 0, updated_at = 1000 WHERE id = ?1").bind(id).run();
+    const before = await w.poll(t);
+    await w.db.prepare("UPDATE conversations SET polled_at = 0 WHERE id = ?1").bind(id).run();
+    const mails = w.seen.mail.length;
+    const todo = async () => (await w.admin("GET", "/admin/new")).data.conversations.find((c) => c.conversation === id)?.messages.map((m) => m.text);
+
+    assert.deepEqual((await w.admin("POST", "/admin/done", { body: { conversation: id, upto: first.seq } })).data, { ok: true, done: 1 });
+    assert.deepEqual(await todo(), ["后一句"], "后来的那句还在");
+    assert.deepEqual((await w.admin("POST", "/admin/done", { body: { conversation: id, upto: before.at(-1).seq } })).data, { ok: true, done: 1 });
+    assert.equal(await todo(), undefined);
+    assert.deepEqual(await w.poll(t), before, "客人那边一个字不多");
+    assert.equal(w.seen.mail.length, mails, "不发邮件");
+    assert.equal((await w.row(`SELECT updated_at FROM conversations WHERE id = '${id}'`)).updated_at, 1000, "不算来往");
+  });
+
+  test("done 坏样本", async () => {
+    const t = await w.open();
+    await w.say(t, "嗨");
+    const conversation = await w.idOf(t);
+    for (const body of [{}, { conversation }, { conversation, upto: "7" }, { conversation, upto: 1.5 }]) {
+      assert.equal((await w.admin("POST", "/admin/done", { body })).status, 400, JSON.stringify(body));
+    }
+    assert.equal((await w.admin("POST", "/admin/done", { body: { conversation: "nope", upto: 9 } })).status, 404);
+    assert.deepEqual((await w.admin("POST", "/admin/done", { body: { conversation, upto: 0 } })).data, { ok: true, done: 0 });
+    assert.equal((await w.row(`SELECT COUNT(*) AS n FROM messages WHERE conversation_id = '${conversation}' AND role = 'guest' AND handled = 0`)).n, 1);
+  });
+
   test("delete：照会话号、照邮箱", async () => {
     const a = await w.open("del@example.com");
     await w.open("del@example.com");
@@ -272,7 +305,7 @@ describe("限量", () => {
     assert.equal(r.data.error, FULL);
   };
 
-  test("默认数：一个邮箱每天 20 条，一个来源每天开 5 次", async () => {
+  test("默认数：一个邮箱每天 20 条，一个来源每天开 20 次", async () => {
     const w = await start();
     const t = await w.open("many@example.com");
     const t2 = await w.open("many@example.com"); // 换会话也算同一个邮箱
@@ -282,7 +315,7 @@ describe("限量", () => {
     limited(await w.say(await w.open("MANY@example.com"), "删了重来也不行"));
 
     const from = { ip: "192.0.2.9" };
-    for (let i = 0; i < 5; i++) assert.equal((await w.call("POST", "/start", { ...from, body: { email: "x@example.com", agree: true } })).status, 200);
+    for (let i = 0; i < 20; i++) assert.equal((await w.call("POST", "/start", { ...from, body: { email: "x@example.com", agree: true } })).status, 200);
     limited(await w.call("POST", "/start", { ...from, body: { email: "y@example.com", agree: true } }));
     await w.mf.dispose();
   });
@@ -400,6 +433,108 @@ describe("清理、叫醒、没配邮件、出错、拉黑、日志", () => {
         assert.equal(r.data, "对方是邪恶的公司，禁止访问");
       }
     }
+    await w.mf.dispose();
+  });
+});
+
+describe("叫醒要省着用", () => {
+  const HOOK = { WAKE_URL: "https://wake.example.com/hook" };
+  const cron = async (w) => (await w.mf.getWorker()).scheduled({ cron: "*/10 * * * *" });
+  /** 当作上次叫醒已经过了这么多分钟 */
+  const ago = (w, minutes) => w.db.prepare("UPDATE conversations SET woke_at = ?1 WHERE woke_at > 0").bind(Date.now() - minutes * 60_000).run();
+  const woke = (w) => w.seen.wake.map((b) => JSON.parse(b).conversation);
+  const settle = () => pause(300);
+
+  test("同一个会话 5 分钟内只叫一次，别的会话照叫", async () => {
+    const w = await start(HOOK);
+    const a = await w.open();
+    const b = await w.open();
+    await w.say(a, "第一句");
+    await w.say(a, "第二句");
+    await Promise.all([w.say(a, "三"), w.say(a, "四")]);
+    await w.say(b, "嗨");
+    assert.ok(await until(() => w.seen.wake.length === 2));
+    await settle();
+    assert.deepEqual(woke(w).sort(), [await w.idOf(a), await w.idOf(b)].sort());
+    await ago(w, 6);
+    await w.say(a, "过了五分钟再发");
+    assert.ok(await until(() => w.seen.wake.length === 3));
+    await w.mf.dispose();
+  });
+
+  test("最后一句不漏：满 5 分钟后定时补叫，只补一次", async () => {
+    const w = await start(HOOK);
+    const t = await w.open();
+    await w.say(t, "第一句");
+    assert.ok(await until(() => w.seen.wake.length === 1));
+    await w.say(t, "最后一句，发完就走了");
+    await ago(w, 4);
+    await cron(w);
+    await settle();
+    assert.equal(w.seen.wake.length, 1, "没满 5 分钟不补");
+    await ago(w, 5);
+    await cron(w);
+    assert.ok(await until(() => w.seen.wake.length === 2));
+    await ago(w, 30);
+    await cron(w);
+    await settle();
+    assert.equal(w.seen.wake.length, 2, "没有新话不再叫");
+    await w.mf.dispose();
+  });
+
+  for (const [how, path] of [["标过处理", "/admin/done"], ["回过话", "/admin/reply"]]) {
+    test(`${how}的不再补叫`, async () => {
+      const w = await start(HOOK);
+      const t = await w.open();
+      await w.say(t, "一");
+      await w.say(t, "二");
+      assert.ok(await until(() => w.seen.wake.length === 1));
+      await w.admin("POST", path, { body: { conversation: await w.idOf(t), upto: 999, text: "好" } });
+      await ago(w, 10);
+      await cron(w);
+      await settle();
+      assert.equal(w.seen.wake.length, 1);
+      await w.mf.dispose();
+    });
+  }
+
+  test("全站每天有上限，数字从环境变量来；到了不叫，消息照收，第二天补", async () => {
+    const w = await start({ ...HOOK, LIMIT_WAKE_PER_DAY: "2" });
+    const tokens = [await w.open(), await w.open(), await w.open()];
+    for (const t of tokens) assert.equal((await w.say(t, "嗨")).status, 200);
+    assert.ok(await until(() => w.seen.wake.length === 2));
+    await settle();
+    await ago(w, 10);
+    await cron(w);
+    await settle();
+    assert.equal(w.seen.wake.length, 2, "到了上限就不叫");
+    assert.equal((await w.row("SELECT COUNT(*) AS n FROM messages WHERE role = 'guest'")).n, 3);
+    await w.db.prepare("DELETE FROM counters WHERE key = 'wake'").run(); // 当作到了第二天
+    await ago(w, 10);
+    await cron(w);
+    assert.ok(await until(() => w.seen.wake.length === 3));
+    assert.equal(woke(w)[2], await w.idOf(tokens[2]));
+    await w.mf.dispose();
+  });
+
+  test("默认一天 40 次", async () => {
+    const w = await start({ ...HOOK, LIMIT_SOURCE_STARTS_PER_DAY: "100" });
+    const t = await w.open();
+    await w.db.prepare("INSERT INTO counters VALUES (?1, 'wake', 39)").bind(new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10)).run();
+    await w.say(t, "第四十次");
+    assert.ok(await until(() => w.seen.wake.length === 1));
+    await w.say(await w.open(), "第四十一次");
+    await settle();
+    assert.equal(w.seen.wake.length, 1);
+    await w.mf.dispose();
+  });
+
+  test("没配叫醒网址：定时任务照跑，不占次数", async () => {
+    const w = await start();
+    await w.say(await w.open(), "嗨");
+    await cron(w);
+    assert.equal(w.seen.wake.length, 0);
+    assert.equal((await w.row("SELECT COUNT(*) AS n FROM counters WHERE key = 'wake'")).n, 0);
     await w.mf.dispose();
   });
 });

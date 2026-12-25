@@ -125,7 +125,7 @@ def chat_section(c) -> str:
       <textarea name="text" rows="3" placeholder="{esc(c["input_hint"])}" aria-label="消息"></textarea>
       <button type="submit">{esc(c["send"])}</button>
     </form>
-    <button class="chat-forget" type="button">{esc(c["forget"])}</button>
+    <button class="chat-forget" type="button" data-again="{esc(c["forget_again"])}">{esc(c["forget"])}</button>
   </div>
   <p class="chat-error" role="alert" hidden></p>
 </section>

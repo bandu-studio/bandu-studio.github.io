@@ -13,12 +13,13 @@
   "observability": { "enabled": false },
   "routes": [{ "pattern": "chat.chunjuan.art", "custom_domain": true }],
   "d1_databases": [{ "binding": "DB", "database_name": "bandu-chat", "database_id": "00000000-0000-0000-0000-000000000000" }],
-  // 每天删一次 90 天没有来往的会话
-  "triggers": { "crons": ["17 19 * * *"] },
+  // 每 10 分钟：删 90 天没有来往的会话，补上没叫的叫醒
+  "triggers": { "crons": ["*/10 * * * *"] },
   "vars": {
     "ALLOWED_ORIGIN": "https://bandu.studio",
     "LIMIT_EMAIL_PER_DAY": "20",
-    "LIMIT_SOURCE_STARTS_PER_DAY": "5",
-    "LIMIT_SITE_PER_DAY": "300"
+    "LIMIT_SOURCE_STARTS_PER_DAY": "20",
+    "LIMIT_SITE_PER_DAY": "300",
+    "LIMIT_WAKE_PER_DAY": "40"
   }
 }

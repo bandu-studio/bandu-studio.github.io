@@ -4,6 +4,7 @@
 //   node tools/chat/admin.mjs new                              看还没处理的
 //   node tools/chat/admin.mjs show <会话号>                    看一次会话的全部往来
 //   node tools/chat/admin.mjs reply <会话号> <看到第几条> <文件>  回一句，内容从文件读
+//   node tools/chat/admin.mjs done <会话号> <看到第几条>          看过了不用回，不给客人发话
 //   node tools/chat/admin.mjs delete <会话号或邮箱>             删记录
 //
 // 后端网址和密钥写在 ~/.config/bandu-chat/env，权限要是 600：
@@ -105,6 +106,11 @@ const commands = {
     const data = await call("POST", "/admin/reply", { conversation: id, upto: Number(upto), text });
     console.log(`回好了。邮件：${data.mail}`);
   },
+  async done(id, upto) {
+    if (!id || !/^\d+$/.test(upto ?? "")) die("用法：done <会话号> <看到第几条>");
+    const data = await call("POST", "/admin/done", { conversation: id, upto: Number(upto) });
+    console.log(`标好了 ${data.done} 条，没给客人发话。`);
+  },
   async delete(target) {
     if (!target) die("用法：delete <会话号或邮箱>");
     const data = await call("POST", "/admin/delete", target.includes("@") ? { email: target } : { conversation: target });
@@ -113,5 +119,5 @@ const commands = {
 };
 
 const [command, ...args] = process.argv.slice(2);
-if (!Object.hasOwn(commands, command ?? "")) die("用法：new | show <会话号> | reply <会话号> <看到第几条> <文件> | delete <会话号或邮箱>");
+if (!Object.hasOwn(commands, command ?? "")) die("用法：new | show <会话号> | reply <会话号> <看到第几条> <文件> | done <会话号> <看到第几条> | delete <会话号或邮箱>");
 await commands[command](...args);
