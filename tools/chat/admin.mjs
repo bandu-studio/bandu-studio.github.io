@@ -2,12 +2,16 @@
 // 看新消息、回话、删记录。
 //
 //   node tools/chat/admin.mjs new                              看还没处理的
-//   node tools/chat/admin.mjs pending                          定时检查用：有没报过的新消息退出码 0，没有 3，出错 1
+//   node tools/chat/admin.mjs pending                          定时检查用：有要报的退出码 0，没有 3，出错 1
 //   node tools/chat/admin.mjs show <会话号>                    看一次会话的全部往来
 //   node tools/chat/admin.mjs reply <会话号> <看到第几条> <文件>  回一句，只在窗口里回，内容从文件读
 //   node tools/chat/admin.mjs mail <会话号> <文件>               寄一封跟进信，内容寄到邮箱，窗口里也看得到
 //   node tools/chat/admin.mjs done <会话号> <看到第几条>          看过了不用回，不给客人发话
 //   node tools/chat/admin.mjs delete <会话号或邮箱>             删记录
+//
+// pending 只看最新一条没处理的客人消息。第一次看到就报。
+// 还没处理的，第一次报过以后满 10 分钟、满 60 分钟各再报一次，之后不报。
+// 来了更新的消息从头算。报到哪了记在 ~/.config/bandu-chat/seen，按后端网址分开。
 //
 // reply 不把内容寄出去。客人不在看时只寄一封通知，他回来看之前不寄第二封。
 // mail 的文件：第一行是标题，不超过 60 字。空一行。后面是正文。
@@ -83,7 +87,7 @@ const when = (ms) => new Date(ms).toLocaleString("zh-CN", { timeZone: "Asia/Shan
 const WHO = { auto: "当场回的", us: "我们回的" };
 const day = (ms) => new Date(ms).toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai", month: "long", day: "numeric" });
 
-/** pending 报过到哪一条，按后端网址分开记：试用的和正式的互不影响 */
+/** pending 报过哪一条、报过几次，按后端网址分开记：试用的和正式的互不影响 */
 const SEEN = join(homedir(), ".config", "bandu-chat", "seen");
 function readSeen() {
   try {
@@ -94,6 +98,22 @@ function readSeen() {
   }
 }
 
+const MINUTE = 60_000;
+
+/**
+ * 这一次要不要报，记号改成什么。latest 是后端现在最新一条没处理的，seen 是上次记的。
+ * count 是报到第几次，first 是第一次报的时间。旧记号没有这两样，当作刚报过一次。
+ */
+function due(latest, seen, now) {
+  // 序号和时间有一个更新就算新的：库重建以后序号会从头数
+  if (!(latest.seq <= seen?.seq && latest.at <= seen?.at)) return [true, { seq: latest.seq, at: latest.at, first: now, count: 1 }];
+  if (!Number.isInteger(seen.first) || !Number.isInteger(seen.count)) return [false, { ...seen, first: now, count: 1 }];
+  // 检查停了很久，两个时间点都过了，也只补报一次
+  const passed = now - seen.first;
+  const reached = passed >= 60 * MINUTE ? 3 : passed >= 10 * MINUTE ? 2 : 1;
+  return reached > seen.count ? [true, { ...seen, count: reached }] : [false, seen];
+}
+
 const commands = {
   // 只说有没有，不打印会话号和内容
   async pending() {
@@ -101,17 +121,12 @@ const commands = {
     const latest = await call("GET", "/admin/pending");
     if (!Number.isInteger(latest.seq) || !Number.isInteger(latest.at)) die("后端的回应读不懂");
     const all = readSeen();
-    const seen = all[url] ?? {};
-    // 序号和时间有一个更新就算新的：库重建以后序号会从头数
-    const fresh = latest.seq > 0 && !(latest.seq <= seen.seq && latest.at <= seen.at);
-    if (!fresh) {
-      console.log("没有新消息。");
-      process.exitCode = 3;
-      return;
-    }
-    console.log("有新消息。");
+    const [report, record] = latest.seq > 0 ? due(latest, all[url], Date.now()) : [false];
+    console.log(report ? "有新消息。" : "没有新消息。");
+    if (!report) process.exitCode = 3;
+    if (!record || record === all[url]) return;
     try {
-      writeFileSync(SEEN, JSON.stringify({ ...all, [url]: latest }), { mode: 0o600 });
+      writeFileSync(SEEN, JSON.stringify({ ...all, [url]: record }), { mode: 0o600 });
     } catch {
       console.error("记不下报到哪了，下次还会再报。");
     }

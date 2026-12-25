@@ -17,7 +17,8 @@ const NOTICE = (token) =>
 const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) MicroMessenger/8.0";
 
 async function start(vars = {}, { wake = 200, resend = 200 } = {}) {
-  const seen = { wake: [], mail: [], logs: [] };
+  const seen = { wake: [], wokeAt: [], mail: [], logs: [] };
+  const hook = { status: wake }; // 测试中途可以改叫醒网址回什么
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       modules: true,
@@ -33,8 +34,9 @@ async function start(vars = {}, { wake = 200, resend = 200 } = {}) {
         const url = new URL(request.url);
         if (url.hostname === "wake.example.com") {
           seen.wake.push(await request.text());
-          if (wake === "throw") throw new Error("down");
-          return new Response("ok", { status: wake });
+          seen.wokeAt.push(Date.now());
+          if (hook.status === "throw") throw new Error("down");
+          return new Response("ok", { status: hook.status });
         }
         if (url.hostname === "api.resend.com") {
           seen.mail.push({ auth: request.headers.get("Authorization"), ...(await request.json()) });
@@ -73,13 +75,13 @@ async function start(vars = {}, { wake = 200, resend = 200 } = {}) {
   const poll = async (token, after = 0) => (await call("GET", `/poll?after=${after}`, { token })).data.messages;
   const row = async (sql) => (await db.prepare(sql).first());
   const idOf = async (token) => (await db.prepare("SELECT id FROM conversations WHERE token = ?1").bind(token).first()).id;
-  return { mf, db, call, admin, open, say, poll, row, idOf, seen };
+  return { mf, db, call, admin, open, say, poll, row, idOf, seen, hook };
 }
 
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
-async function until(check) {
-  for (let i = 0; i < 100; i++) {
-    if (check()) return true;
+async function until(check, tries = 100) {
+  for (let i = 0; i < tries; i++) {
+    if (await check()) return true;
     await pause(30);
   }
   return false;
@@ -526,6 +528,8 @@ describe("清理、叫醒、没配邮件、出错、拉黑、日志", () => {
       assert.equal((await w.say(t, "多少钱")).status, 200);
       assert.ok(await until(() => w.seen.wake.length === 1));
       assert.equal((await w.poll(t)).length, 2);
+      const pending = async () => (await w.row("SELECT wake_pending FROM conversations")).wake_pending === 1;
+      assert.ok(await until(pending), "叫失败，记号还在");
       await w.mf.dispose();
     });
   }
@@ -599,45 +603,68 @@ describe("清理、叫醒、没配邮件、出错、拉黑、日志", () => {
 describe("叫醒要省着用", () => {
   const HOOK = { WAKE_URL: "https://wake.example.com/hook" };
   const cron = async (w) => (await w.mf.getWorker()).scheduled({ cron: "*/10 * * * *" });
-  /** 当作上次叫醒已经过了这么多分钟 */
-  const ago = (w, minutes) => w.db.prepare("UPDATE conversations SET woke_at = ?1 WHERE woke_at > 0").bind(Date.now() - minutes * 60_000).run();
+  /** 当作上次叫醒已经过了这么多秒 */
+  const ago = (w, seconds) => w.db.prepare("UPDATE conversations SET woke_at = ?1 WHERE woke_at > 0").bind(Date.now() - seconds * 1000).run();
   const woke = (w) => w.seen.wake.map((b) => JSON.parse(b).conversation);
   const settle = () => pause(300);
+  const pendingOf = async (w) => (await w.row("SELECT wake_pending FROM conversations")).wake_pending;
 
-  test("同一个会话 5 分钟内只叫一次，别的会话照叫", async () => {
+  test("15 秒内连发三句只叫两次，第二次满 15 秒；隔 20 秒再发再叫一次；只带会话号", async () => {
     const w = await start(HOOK);
-    const a = await w.open();
-    const b = await w.open();
-    await w.say(a, "第一句");
-    await w.say(a, "第二句");
-    await Promise.all([w.say(a, "三"), w.say(a, "四")]);
-    await w.say(b, "嗨");
-    assert.ok(await until(() => w.seen.wake.length === 2));
-    await settle();
-    assert.deepEqual(woke(w).sort(), [await w.idOf(a), await w.idOf(b)].sort());
-    await ago(w, 6);
-    await w.say(a, "过了五分钟再发");
+    const t = await w.open("secret@example.com");
+    const started = Date.now();
+    for (const text of ["多少钱", "悄悄话二", "悄悄话三"]) assert.equal((await w.say(t, text)).status, 200);
+    assert.ok(Date.now() - started < 15_000);
+    assert.ok(await until(() => w.seen.wake.length === 1));
+    await pause(5000);
+    assert.equal(w.seen.wake.length, 1, "没满 15 秒不叫第二次");
+    assert.ok(await until(() => w.seen.wake.length === 2, 600), "不等定时任务，自己补");
+    const gap = w.seen.wokeAt[1] - w.seen.wokeAt[0];
+    assert.ok(gap >= 14_900 && gap < 20_000, String(gap));
+    await pause(20_000);
+    assert.equal(w.seen.wake.length, 2, "连发三句一共只叫两次");
+    const sent = Date.now();
+    await w.say(t, "隔了二十秒");
     assert.ok(await until(() => w.seen.wake.length === 3));
+    assert.ok(w.seen.wokeAt[2] - sent < 3000, "过了 15 秒的当场叫");
+    const id = await w.idOf(t);
+    for (const body of w.seen.wake) assert.deepEqual(JSON.parse(body), { conversation: id });
+    assert.doesNotMatch(w.seen.wake.join(""), /多少钱|悄悄话|二十秒|secret|example\.com/);
     await w.mf.dispose();
   });
 
-  test("最后一句不漏：满 5 分钟后定时补叫，只补一次", async () => {
+  test("两个会话各算各的", async () => {
     const w = await start(HOOK);
+    const a = await w.open();
+    const b = await w.open();
+    await w.say(a, "一");
+    await w.say(b, "二");
+    assert.ok(await until(() => w.seen.wake.length === 2));
+    assert.deepEqual(woke(w).sort(), [await w.idOf(a), await w.idOf(b)].sort());
+    await w.mf.dispose();
+  });
+
+  test("叫失败的由定时任务补：隔够 15 秒才补，叫成以后不再补", async () => {
+    const w = await start(HOOK, { wake: 500 });
     const t = await w.open();
-    await w.say(t, "第一句");
-    assert.ok(await until(() => w.seen.wake.length === 1));
-    await w.say(t, "最后一句，发完就走了");
-    await ago(w, 4);
+    await w.say(t, "发完就走了");
+    assert.ok(await until(async () => w.seen.wake.length === 1 && (await pendingOf(w)) === 1));
     await cron(w);
     await settle();
-    assert.equal(w.seen.wake.length, 1, "没满 5 分钟不补");
-    await ago(w, 5);
+    assert.equal(w.seen.wake.length, 1, "没满 15 秒不补");
+    await ago(w, 16);
     await cron(w);
     assert.ok(await until(() => w.seen.wake.length === 2));
-    await ago(w, 30);
+    assert.ok(await until(async () => (await pendingOf(w)) === 1), "还是失败，记号还在");
+    w.hook.status = 200;
+    await ago(w, 16);
+    await cron(w);
+    assert.ok(await until(() => w.seen.wake.length === 3));
+    await ago(w, 60);
     await cron(w);
     await settle();
-    assert.equal(w.seen.wake.length, 2, "没有新话不再叫");
+    assert.equal(w.seen.wake.length, 3);
+    assert.equal(await pendingOf(w), 0);
     await w.mf.dispose();
   });
 
@@ -649,7 +676,7 @@ describe("叫醒要省着用", () => {
       await w.say(t, "二");
       assert.ok(await until(() => w.seen.wake.length === 1));
       await w.admin("POST", path, { body: { conversation: await w.idOf(t), upto: 999, text: "好" } });
-      await ago(w, 10);
+      await pause(16_000); // 等着补的那一次到点了也不叫
       await cron(w);
       await settle();
       assert.equal(w.seen.wake.length, 1);
@@ -663,26 +690,26 @@ describe("叫醒要省着用", () => {
     for (const t of tokens) assert.equal((await w.say(t, "嗨")).status, 200);
     assert.ok(await until(() => w.seen.wake.length === 2));
     await settle();
-    await ago(w, 10);
+    await ago(w, 60);
     await cron(w);
     await settle();
     assert.equal(w.seen.wake.length, 2, "到了上限就不叫");
     assert.equal((await w.row("SELECT COUNT(*) AS n FROM messages WHERE role = 'guest'")).n, 3);
     await w.db.prepare("DELETE FROM counters WHERE key = 'wake'").run(); // 当作到了第二天
-    await ago(w, 10);
+    await ago(w, 60);
     await cron(w);
     assert.ok(await until(() => w.seen.wake.length === 3));
     assert.equal(woke(w)[2], await w.idOf(tokens[2]));
     await w.mf.dispose();
   });
 
-  test("默认一天 40 次", async () => {
+  test("默认一天 300 次", async () => {
     const w = await start({ ...HOOK, LIMIT_SOURCE_STARTS_PER_DAY: "100" });
     const t = await w.open();
-    await w.db.prepare("INSERT INTO counters VALUES (?1, 'wake', 39)").bind(new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10)).run();
-    await w.say(t, "第四十次");
+    await w.db.prepare("INSERT INTO counters VALUES (?1, 'wake', 299)").bind(new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10)).run();
+    await w.say(t, "第三百次");
     assert.ok(await until(() => w.seen.wake.length === 1));
-    await w.say(await w.open(), "第四十一次");
+    await w.say(await w.open(), "第三百零一次");
     await settle();
     assert.equal(w.seen.wake.length, 1);
     await w.mf.dispose();

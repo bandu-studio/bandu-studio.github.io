@@ -34,6 +34,7 @@
   var masked = '';                       // 后端给的遮过的邮箱
   var back = null;                       // 点了「换一个」，还能退回去的那一次
   var waiting = [];                      // 已经显示、后端还没确认的几条
+  var tail = null;                       // 后端给的最后一条：谁说的、哪一行
   var opener = null, scrollTop = 0, composing = false;
 
   function load(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
@@ -171,6 +172,13 @@
     return row;
   }
 
+  // 「已送到」只标一处：最后一条是客人的、后端给回来了。还有在发的或没发出去的就不标
+  var receipt = el('div', 'bchat-sent', '已送到');
+  function mark() {
+    if (receipt.parentNode) receipt.parentNode.removeChild(receipt);
+    if (!waiting.length && tail && tail.role === 'guest') tail.row.firstChild.appendChild(receipt);
+  }
+
   // 后端给的消息按序号排在前面，没确认的几条留在最后
   function place(node) {
     log.insertBefore(node, waiting.length ? waiting[0].row : null);
@@ -186,7 +194,9 @@
     }
     if (m.at - lastAt > GAP) place(el('div', 'bchat-time', stamp(m.at)));
     lastAt = m.at;
-    place(bubble(m.role, m.text));
+    tail = { role: m.role, row: bubble(m.role, m.text) };
+    place(tail.row);
+    mark();
     return true;
   }
 
@@ -195,6 +205,7 @@
     item.row.className += ' bchat-pending';
     waiting.push(item);
     log.appendChild(item.row);
+    mark();
     bottom();
     return item;
   }
@@ -203,6 +214,7 @@
     if (i < 0) return;
     waiting.splice(i, 1);
     log.removeChild(item.row);
+    mark();
   }
   function failed(item) {
     if (item.state) return;
@@ -219,6 +231,7 @@
     log.textContent = '';
     log.appendChild(bubble('auto', text));
     waiting = [];
+    tail = null;
     lastAt = 0;
   }
 

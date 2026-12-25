@@ -22,7 +22,7 @@ describe("部署配置另出一份", () => {
     assert.deepEqual(c.d1_databases, [{ binding: "DB", database_name: NAME, database_id: ID }]);
     assert.deepEqual(c.routes, [{ pattern: "chat-test.example.com", custom_domain: true }]);
     assert.equal(c.vars.ALLOWED_ORIGIN, "https://test.example.com");
-    assert.equal(c.vars.LIMIT_WAKE_PER_DAY, "40");
+    assert.equal(c.vars.LIMIT_WAKE_PER_DAY, "300");
     assert.equal(readFileSync(`${DIR}wrangler.jsonc`, "utf8"), before, "仓库里那份不动");
     const out = execFileSync(`${DIR}node_modules/.bin/wrangler`, ["deploy", "--dry-run", "--outdir", "dist/selftest", "-c", FILE], {
       cwd: DIR, encoding: "utf8", env: { ...process.env, WRANGLER_HIDE_BANNER: "true" },

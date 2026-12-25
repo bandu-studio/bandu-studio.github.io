@@ -12,8 +12,12 @@ const EVIL = '<script>alert(1)</script>\n<img src=x onerror=alert(1)>\n\u001b[2J
 
 describe("回话命令", () => {
   let home, server, env, seen = [], latest = { seq: 0, at: 0 };
+  /** 假时间：给了 clock（第几分钟），命令里的 Date.now() 就停在那一刻 */
+  let clock = null;
+  const at = (minutes) => Date.UTC(2026, 0, 1) + Math.round(minutes * 60_000);
+  const fake = () => (clock === null ? [] : ["--import", `data:text/javascript,Date.now=()=>${at(clock)}`]);
   const run = (...args) =>
-    new Promise((ok) => execFile(process.execPath, [SCRIPT, ...args], { env: { ...process.env, HOME: home } }, (error, stdout, stderr) => ok({ code: error?.code ?? 0, stdout, stderr })));
+    new Promise((ok) => execFile(process.execPath, [...fake(), SCRIPT, ...args], { env: { ...process.env, HOME: home } }, (error, stdout, stderr) => ok({ code: error?.code ?? 0, stdout, stderr })));
 
   before(async () => {
     home = mkdtempSync(join(tmpdir(), "bandu-chat-home-"));
@@ -168,6 +172,86 @@ describe("回话命令", () => {
     assert.equal((await pending())[0], 0);
     assert.equal(Object.keys(JSON.parse(readFileSync(file, "utf8"))).length, 2);
     rmSync(file);
+  });
+
+  test("pending：没处理的满 10 分钟、满 60 分钟各再报一次，之后不报", async () => {
+    const file = join(home, ".config", "bandu-chat", "seen");
+    const url = /BANDU_CHAT_URL=(.*)/.exec(readFileSync(env, "utf8"))[1];
+    const pending = async (minute) => {
+      clock = minute;
+      const r = await run("pending");
+      assert.equal(r.stderr, "");
+      assert.equal(r.stdout.trim(), r.code === 0 ? "有新消息。" : "没有新消息。");
+      return r.code;
+    };
+    const record = () => JSON.parse(readFileSync(file, "utf8"))[url];
+    /** 依次在这几分钟各查一次，回退出码 */
+    const codes = async (...minutes) => {
+      const out = [];
+      for (const m of minutes) out.push(await pending(m));
+      return out;
+    };
+    try {
+      rmSync(file, { force: true });
+      latest = { seq: 29, at: 1000 };
+      assert.deepEqual(await codes(0, 1, 9.9), [0, 3, 3]);
+      assert.deepEqual(await codes(10, 10.1, 30, 59.9), [0, 3, 3, 3], "10 分钟再报一次");
+      assert.deepEqual(await codes(60, 60.1, 120, 1440), [0, 3, 3, 3], "60 分钟再报一次，之后不报");
+
+      // 来了更新的消息，从头算
+      latest = { seq: 30, at: 2000 };
+      assert.deepEqual(await codes(2000, 2009), [0, 3]);
+      latest = { seq: 31, at: 3000 };
+      assert.deepEqual(await codes(2009.5, 2010, 2019.5, 2069.5, 2200), [0, 3, 0, 0, 3], "按新的那条算时间");
+
+      // 处理过了就不报
+      latest = { seq: 32, at: 4000 };
+      assert.equal(await pending(3000), 0);
+      latest = { seq: 0, at: 0 };
+      assert.deepEqual(await codes(3010, 3060), [3, 3]);
+      // 最新的处理掉了，更早的那条还在：当下不报，到点照样再报
+      latest = { seq: 33, at: 5000 };
+      assert.equal(await pending(4000), 0);
+      latest = { seq: 12, at: 500 };
+      assert.deepEqual(await codes(4001, 4010, 4060, 4100), [3, 0, 0, 3]);
+
+      // 检查停了很久：只补报一次
+      latest = { seq: 34, at: 6000 };
+      assert.deepEqual(await codes(5000, 5500, 5501), [0, 0, 3]);
+
+      // 旧格式：当作刚报过一次，别的网址原样留着
+      const other = { seq: 99, at: 99999 };
+      writeFileSync(file, JSON.stringify({ [url]: { seq: 29, at: 1000 }, "https://other.example.com": other }));
+      latest = { seq: 29, at: 1000 };
+      assert.deepEqual(await codes(6000, 6009, 6010, 6060, 6200), [3, 3, 0, 0, 3]);
+      assert.deepEqual(JSON.parse(readFileSync(file, "utf8"))["https://other.example.com"], other);
+      writeFileSync(file, JSON.stringify({ [url]: { seq: 29, at: 1000 } }));
+      latest = { seq: 30, at: 2000 };
+      assert.equal(await pending(7000), 0, "旧记号遇到新消息照样报");
+
+      // 坏记号不出错
+      latest = { seq: 29, at: 1000 };
+      for (const bad of [null, 5, "x", {}, [], { seq: "29" }]) {
+        writeFileSync(file, JSON.stringify({ [url]: bad }));
+        assert.equal(await pending(8000), 0, JSON.stringify(bad));
+        assert.equal(record().count, 1);
+      }
+      for (const bad of [{ seq: 29, at: 1000, first: "昨天", count: 9 }, { seq: 29, at: 1000, first: at(0) }]) {
+        writeFileSync(file, JSON.stringify({ [url]: bad }));
+        assert.deepEqual(await codes(9000, 9010), [3, 0], JSON.stringify(bad));
+      }
+
+      // 第二次之后记不下：回 0，下次还会报
+      rmSync(file);
+      mkdirSync(file);
+      clock = 9500;
+      const r = await run("pending");
+      assert.equal(r.code, 0);
+      assert.match(r.stderr, /记不下/);
+    } finally {
+      clock = null;
+      rmSync(file, { recursive: true, force: true });
+    }
   });
 
   test("pending：连不上、回应读不懂、权限不对都回 1", async () => {

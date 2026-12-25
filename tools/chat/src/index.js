@@ -8,7 +8,7 @@ import { FALLBACK, FULL, GONE, OOPS, SCRIPTS } from "./replies.js";
 const DAY = 86_400_000;
 const KEEP = 90 * DAY;
 const ONLINE = 45_000; // 45 秒内来取过消息，算还在看。窗口开着每 5 秒取一次，每 15 秒记一次
-const QUIET = 5 * 60_000; // 同一个会话这么久内只叫醒一次
+const QUIET = 15_000; // 同一个会话两次叫醒至少隔这么久
 const BITS = { howto: 1, order: 2, company: 4, kids: 8 };
 const blocked = makeMatcher(blocklist.merged);
 
@@ -99,24 +99,36 @@ async function session(request, env) {
   return row;
 }
 
-/**
- * 叫醒我们。每叫一次都要花钱：同一个会话 5 分钟内只叫一次，全站每天有上限。
- * 没轮到的记在 wake_pending 上，由定时任务补。先占位再发，同时进来也只叫一次。
- */
-async function wake(env, conversation) {
-  if (!env.WAKE_URL) return;
+/** 占下这次叫醒。没有欠着的、离上次不到 15 秒、客人的话都处理过了，就占不到。 */
+async function claim(env, conversation) {
   const now = Date.now();
-  const claimed = await env.DB.prepare(
-    "UPDATE conversations SET woke_at = ?2, wake_pending = 0 WHERE id = ?1 AND wake_pending = 1 AND woke_at <= ?3 RETURNING id",
+  return env.DB.prepare(
+    "UPDATE conversations SET woke_at = ?2, wake_pending = 0 WHERE id = ?1 AND wake_pending = 1 AND woke_at <= ?3 " +
+      "AND EXISTS (SELECT 1 FROM messages WHERE conversation_id = ?1 AND role = 'guest' AND handled = 0) RETURNING id",
   )
     .bind(conversation, now, now - QUIET)
     .first();
-  if (!claimed) return;
-  if (!(await bump(env, now, "wake", number(env.LIMIT_WAKE_PER_DAY, 40)))) {
-    // 今天叫够了。留着记号，明天人还没看到就补
-    await env.DB.prepare("UPDATE conversations SET wake_pending = 1 WHERE id = ?1").bind(conversation).run();
-    return;
+}
+
+/**
+ * 叫醒我们。每叫一次都要花钱：同一个会话两次至少隔 15 秒，全站每天有上限。
+ * 先占位再发，同时进来也只叫一次。wait 为真时，没到 15 秒就等满了补叫。
+ * 到了上限或叫失败的，记号留在 wake_pending 上，由定时任务补。
+ */
+async function wake(env, conversation, wait = false) {
+  if (!env.WAKE_URL) return;
+  let claimed = await claim(env, conversation);
+  if (!claimed && wait) {
+    const row = await env.DB.prepare("SELECT woke_at FROM conversations WHERE id = ?1 AND wake_pending = 1").bind(conversation).first();
+    if (!row) return;
+    // waitUntil 在回应以后最多再跑 30 秒，这里等不超过 15 秒。多等一点，免得计时器早到
+    await new Promise((done) => setTimeout(done, Math.min(QUIET, Math.max(0, row.woke_at + QUIET - Date.now())) + 100));
+    claimed = await claim(env, conversation);
   }
+  if (!claimed) return;
+  const keep = () => env.DB.prepare("UPDATE conversations SET wake_pending = 1 WHERE id = ?1").bind(conversation).run();
+  // 今天叫够了：留着记号，明天人还没看到就补
+  if (!(await bump(env, Date.now(), "wake", number(env.LIMIT_WAKE_PER_DAY, 300)))) return keep();
   try {
     const res = await fetch(env.WAKE_URL, {
       method: "POST",
@@ -124,10 +136,12 @@ async function wake(env, conversation) {
       body: JSON.stringify({ conversation }),
       signal: AbortSignal.timeout(5000),
     });
-    if (!res.ok) console.log("叫醒失败", res.status);
+    if (res.ok) return;
+    console.log("叫醒失败", res.status);
   } catch (error) {
     console.log("叫醒失败", error?.name);
   }
+  await keep();
 }
 
 /** 挑当场回的那一句。用带条件的更新占位，两条消息同时进来也只发一次。 */
@@ -191,7 +205,7 @@ const guest = {
       insert(env, conversation.id, "guest", text, now),
       env.DB.prepare("UPDATE conversations SET updated_at = ?2, wake_pending = 1 WHERE id = ?1").bind(conversation.id, now),
     ]);
-    ctx.waitUntil(wake(env, conversation.id).catch((error) => console.log("叫醒失败", error?.name)));
+    ctx.waitUntil(wake(env, conversation.id, true).catch((error) => console.log("叫醒失败", error?.name)));
     const answer = await autoReply(env, conversation.id, text);
     if (answer) await insert(env, conversation.id, "auto", answer, now).run();
     return { ok: true };

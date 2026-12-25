@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS conversations (
   sent_scripts INTEGER NOT NULL DEFAULT 0,  -- 哪几份稿子发过了，按位记
   said_fallback INTEGER NOT NULL DEFAULT 0,
   woke_at INTEGER NOT NULL DEFAULT 0,      -- 上一次为这个会话叫醒我们的时间
-  wake_pending INTEGER NOT NULL DEFAULT 0  -- 上次叫醒以后又来了话，还没叫
+  wake_pending INTEGER NOT NULL DEFAULT 0  -- 有话还没叫成：15 秒内又来的、到了上限的、叫失败的
 );
 CREATE INDEX IF NOT EXISTS conversations_updated ON conversations (updated_at);
 CREATE INDEX IF NOT EXISTS conversations_email ON conversations (email);

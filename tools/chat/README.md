@@ -76,7 +76,7 @@ npm test && npx wrangler deploy -c wrangler.bandu-chat-trial.local.jsonc
 | `LIMIT_EMAIL_PER_DAY` | 一个邮箱每天几条，已写 20 | `wrangler.jsonc` |
 | `LIMIT_SOURCE_STARTS_PER_DAY` | 一个来源每天新开几次，已写 20 | `wrangler.jsonc` |
 | `LIMIT_SITE_PER_DAY` | 全站每天几条，已写 300 | `wrangler.jsonc` |
-| `LIMIT_WAKE_PER_DAY` | 全站每天叫醒几次，已写 40 | `wrangler.jsonc` |
+| `LIMIT_WAKE_PER_DAY` | 全站每天叫醒几次，已写 300 | `wrangler.jsonc` |
 
 前五个用 `wrangler secret put <名字>` 设。
 
@@ -86,10 +86,26 @@ npm test && npx wrangler deploy -c wrangler.bandu-chat-trial.local.jsonc
 
 ## 叫醒
 
-同一个会话 5 分钟内只叫一次。没轮到的由定时任务补，每 10 分钟一次。
-所以连发的后几句，最迟大约 15 分钟后叫到。已经回过或标过处理的不补。
+客人一发话就请求 `WAKE_URL`，只带会话号，不带话和邮箱。当场回过的也叫。没配 `WAKE_URL` 就什么都不做。
+
+- 同一个会话两次叫醒至少隔 15 秒。15 秒内又来的话，等满 15 秒补叫一次。
+- 全站每天最多 300 次。
+- 叫失败的、到了上限的，由定时任务补，每 10 分钟一次。
+- 已经回过或标过处理的不补。
 
 ## 定时检查
 
 `node admin.mjs pending` 只回答有没有新消息：有是 0，没有是 3，出错是 1。
-同一条只报一次。不配 `WAKE_URL` 时，靠它决定叫不叫人。
+它只看最新一条没处理的客人消息。
+
+| 什么时候 | 报不报 |
+|---|---|
+| 第一次看到 | 报 |
+| 第一次报过以后满 10 分钟，还没处理 | 再报一次 |
+| 第一次报过以后满 60 分钟，还没处理 | 再报一次 |
+| 之后 | 不报，由每天早上那次检查接手 |
+
+- 来了更新的消息，从头算。处理过了就不报。
+- 检查停得久，两个时间点都过了，也只补报一次。
+- 记号在 `~/.config/bandu-chat/seen`，按后端网址分开记。旧格式的记号当作刚报过一次。
+- 不配 `WAKE_URL` 时，靠它决定叫不叫人。
