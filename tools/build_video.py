@@ -87,7 +87,7 @@ def card(f, cls: str) -> str:
     if f.get("douyin"):
         links.append(f'<a class="pf" href="https://www.douyin.com/video/{esc(f["douyin"])}" rel="noopener" data-to="douyin">抖音</a>')
     if f.get("channels"):     # 视频号没有固定的网址格式，数据里填完整网址
-        links.append(f'<a class="pf" href="{esc(f["channels"])}" rel="noopener" data-to="channels">视频号</a>')
+        links.append(f'<a class="pf" href="{esc(f["channels"])}" rel="noopener" data-to="channels" title="微信里看，电脑上扫码打开">视频号</a>')
     intro = "".join(f"<p>{esc(x)}</p>" for x in f["intro"])
     return f"""
 <article class="film{cls}" id="{esc(f['id'])}" aria-labelledby="h-{esc(f['id'])}">
