@@ -321,6 +321,24 @@
         "bilibili": "",
         "netease": "https://music.163.com/song?id=3474424125"
       }
+    },
+    "chengdu-xueling-chunhui": {
+      "file": "xueling-chunhui",
+      "links": {
+        "qishui": "",
+        "qq": "",
+        "bilibili": "",
+        "netease": ""
+      }
+    },
+    "chengdu-huanhua-yanhuo": {
+      "file": "huanhua-yanhuo",
+      "links": {
+        "qishui": "",
+        "qq": "",
+        "bilibili": "",
+        "netease": ""
+      }
     }
   }
 }
