@@ -343,6 +343,7 @@ def check(data, d: Path) -> list[str]:
     section = re.search(r'<section class="album" id="covers".*?</section>', page, re.S)
     if (section[0] if section else "") != music.covers_section(music.published_covers()).lstrip("\n"):
         bad.append("music/index.html 的翻唱那一段和数据对不上，跑 build")
+    bad += music.covers_problems(page)
     return bad
 
 

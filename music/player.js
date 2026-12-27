@@ -38,12 +38,12 @@
     audio.src = current.src;
     el.cover.src = current.cover; el.cover.alt = '《' + current.title + '》封面';
     el.title.textContent = current.title;
-    el.sub.textContent = data.artist + ' · ' + current.albumTitle;
+    el.sub.textContent = (current.artist || data.artist) + ' · ' + current.albumTitle;
     el.seek.value = 0; el.cur.textContent = '0:00'; el.dur.textContent = mmss(current.duration);
     if ('mediaSession' in navigator && window.MediaMetadata) {
       navigator.mediaSession.metadata = new MediaMetadata({
-        title: current.title, artist: data.artist, album: current.albumTitle,
-        artwork: [{ src: current.coverAbs, sizes: '360x360', type: 'image/jpeg' }]
+        title: current.title, artist: current.artist || data.artist, album: current.albumTitle,
+        artwork: [{ src: current.coverAbs, sizes: current.coverSizes || '360x360', type: 'image/jpeg' }]
       });
     }
     marks();
@@ -85,8 +85,20 @@
 
   audio.addEventListener('play', marks);
   // 真放出声了，告诉统计（assets/stats.js）。没开统计时没人听这个事件
+  // 翻唱带 stat，记成和单曲页一样的名字，每次打开页面每首只记一次
+  var counted = {};
+  function countCover(t) {
+    if (counted[t.stat]) return;
+    try {
+      if (!window.goatcounter || !window.goatcounter.count) return;
+      window.goatcounter.count({ path: t.stat, title: t.title, event: true });
+      counted[t.stat] = true;
+    } catch (e) {}
+  }
   audio.addEventListener('playing', function () {
-    if (current) document.dispatchEvent(new CustomEvent('bandu:playing', { detail: { id: current.id, title: current.title } }));
+    if (!current) return;
+    if (current.stat) countCover(current);
+    else document.dispatchEvent(new CustomEvent('bandu:playing', { detail: { id: current.id, title: current.title } }));
   });
   audio.addEventListener('pause', marks);
   audio.addEventListener('ended', function () { step(1); });
@@ -208,7 +220,9 @@
   $$('button.share[data-share]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var id = btn.getAttribute('data-share');
-      var url = location.href.split('#')[0] + '#' + id;
+      // 翻唱有自己的单曲页，复制那一页的链接
+      var own = btn.getAttribute('data-share-url');
+      var url = own ? new URL(own, location.href).href : location.href.split('#')[0] + '#' + id;
       share(url);
       try { history.replaceState(null, '', '#' + id); } catch (e) {}
     });

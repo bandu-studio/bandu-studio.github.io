@@ -54,10 +54,13 @@ def nav_html(site: dict, current: str) -> str:
 
 
 def jumpbar_html(label: str, items, unit: str, bottom_last: bool = False) -> str:
-    """页内分区跳转条。items 是 (段落 id, 名字, 条数)。样式和脚本在 assets/jumpbar.*。"""
+    """页内分区导航。items 是 (段落 id, 名字, 条数)。样式和脚本在 assets/jumpbar.*。
+    宽屏是内容左边的一竖栏，窄屏是吸顶的一行，点开是同一份竖排列表。放在 <div class="jumplayout"> 里用。"""
     lis = "".join(f'<li><a href="#{esc(i)}">{esc(t)}<small>{n} {unit}</small></a></li>' for i, t, n in items)
     extra = " data-bottom-last" if bottom_last else ""
-    return f'<nav class="jumpbar" aria-label="{esc(label)}"{extra}><ul>{lis}</ul></nav>'
+    return (f'<nav class="jumpbar" aria-label="{esc(label)}"{extra}><details>'
+            f'<summary><span class="jb-now">{esc(label)}</span><span class="jb-pos">共 {len(items)} 个</span></summary>'
+            f'<ul>{lis}</ul></details></nav>')
 
 
 def jumpbar_problems(page: str, items, unit: str, section_class: str, entry) -> list[str]:

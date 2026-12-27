@@ -1,20 +1,68 @@
-/* 页内分区跳转条，音乐页和视频页共用。往下滚一直跟着，手机上横着滑。配套脚本 /assets/jumpbar.js。 */
+/* 页内分区导航，音乐页和视频页共用。配套脚本 /assets/jumpbar.js。
+   窄屏：吸顶一行，点开是竖排列表。宽屏（1100 像素起）：内容左边的一竖栏，往下滚一直跟着。
+   页面底部有固定播放条的，用 --jb-bottom 写它占多高。 */
 html { scroll-behavior: smooth; }
 nav.jumpbar {
-  position: sticky; top: 0; z-index: 20; margin: 0 -16px; padding: 10px 16px;
+  position: sticky; top: 0; z-index: 20; margin: 0 -16px;
   background: var(--bar); backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px);
   border-bottom: 1px solid var(--line);
 }
+nav.jumpbar summary {
+  display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 16px;
+  cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent;
+}
+nav.jumpbar summary::-webkit-details-marker { display: none; }
+nav.jumpbar summary:focus-visible { outline-offset: -4px; }
+nav.jumpbar .jb-now { min-width: 0; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+nav.jumpbar .jb-pos { flex: none; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+nav.jumpbar summary::after {
+  content: ""; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 auto;
+  border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .2s;
+}
+nav.jumpbar details[open] summary::after { transform: rotate(225deg); margin-top: 4px; }
 nav.jumpbar ul {
-  list-style: none; margin: 0; padding: 0; display: flex; gap: 8px;
-  overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  list-style: none; margin: 0; padding: 8px 12px 12px; position: absolute; top: 100%; left: 0; right: 0;
+  max-height: 60vh; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--card); border-bottom: 1px solid var(--line); box-shadow: var(--shadow);
 }
-nav.jumpbar ul::-webkit-scrollbar { display: none; }
 nav.jumpbar a {
-  display: block; white-space: nowrap; text-decoration: none; color: var(--fg);
-  background: var(--chip); border: 1px solid transparent; border-radius: 999px; padding: 5px 14px; font-size: 15px;
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  padding: 8px 12px; border-radius: 10px; text-decoration: none; color: var(--fg); font-size: 15px; line-height: 1.6;
+  overflow-wrap: anywhere;
 }
-nav.jumpbar small { color: var(--muted); margin-left: 6px; font-size: 13px; }
+nav.jumpbar a:hover { background: var(--chip); }
+nav.jumpbar a:focus-visible { outline-offset: -2px; border-radius: 10px; }
+nav.jumpbar small { flex: none; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 nav.jumpbar a.is-current { background: var(--accent); color: var(--accent-fg); }
 nav.jumpbar a.is-current small { color: inherit; opacity: .8; }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+@media (min-width: 1100px) {
+  /* 多出左边一栏，整页一起放宽，顶栏、页尾、播放条和内容左右对齐 */
+  body .wrap, body .site-nav, body .site-footer, body .player-in { max-width: 1172px; }
+  /* 左边竖栏从页首开始，和页头、正文并排：刚打开就能看全，不被播放条盖住 */
+  .jumplayout { display: grid; grid-template-columns: 184px minmax(0, 1fr); column-gap: 28px; align-items: start; }
+  .jumpintro, .jumpbody { grid-column: 2; min-width: 0; }
+  nav.jumpbar { grid-column: 1; grid-row: 1 / span 2; }
+  nav.jumpbar {
+    top: 16px; margin: 32px 0 0; border: 0; background: none;
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+  }
+  nav.jumpbar ul {
+    position: static; padding: 0; background: none; border: 0; box-shadow: none;
+    /* 竖栏装得下时，鼠标停在上面滚轮照样带动整页 */
+    overscroll-behavior: auto;
+    /* 110px 是刚打开时它上面的顶栏和留白 */
+    max-height: calc(100vh - 110px - var(--jb-bottom, 0px));
+    max-height: calc(100dvh - 110px - var(--jb-bottom, 0px));
+  }
+  /* 有脚本时直接展开，藏掉那一行。没有脚本时，认得 ::details-content 的浏览器同样直接展开 */
+  nav.jumpbar.is-wide summary { display: none; }
+  @supports selector(::details-content) {
+    nav.jumpbar summary { display: none; }
+    nav.jumpbar details::details-content { display: block; content-visibility: visible; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  nav.jumpbar summary::after { transition: none; }
+}

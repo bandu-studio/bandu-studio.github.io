@@ -197,9 +197,13 @@ PAGE_TMPL = """<!doctype html>
 <body>
 <header><!-- site:nav --><!-- /site:nav --></header>
 <main class="wrap">
-<h1>视频</h1>
-{nav}{sections}
+<div class="jumplayout">
+<div class="jumpintro"><h1>视频</h1></div>
+{nav}
+<div class="jumpbody">{sections}
 <p class="ask"><a href="/contact/">想做一条这样的片？找我聊。</a></p>
+</div>
+</div>
 </main>
 <!-- site:footer --><!-- /site:footer -->
 <script>

@@ -505,9 +505,12 @@ def track_html(al, t, i, links, show_moods) -> str:
 
 
 # ---------------------------------------------------------------- 翻唱那一段
-# 一首都没发布时什么都不出，页面和没有翻唱时一字不差。样式在 assets/covers.css，只在有翻唱时引。
+# 翻唱在音乐页上排成一张合集，当页就能试听。只能听：不给下载，不贴歌词，不写平台链接。
+# 音频和封面直接引歌的仓库（同域名的 /covers/），文件不搬进这个仓库。
+# 一首都没发布时什么都不出。歌的单曲页和列表页由 tools/build_covers.py 出。
 
-COVERS_CSS = ROOT / "assets" / "covers.css"
+COVERS_ALBUM = "翻唱"
+COVERS_INTRO = "唱别人写的歌，向原作致意。在这里听，不提供下载。"
 
 
 def published_covers() -> list[dict]:
@@ -515,7 +518,7 @@ def published_covers() -> list[dict]:
 
 
 def covers_list(items) -> str:
-    """每首一行，整行点到这首自己的页面。歌的列表页也用这一份。"""
+    """歌的列表页用：每首一行，整行点到这首自己的页面。"""
     rows = "".join(
         f'<li class="cover-row"><a href="/covers/{esc(c["slug"])}/">'
         f'<img src="/covers/{esc(c["slug"])}/cover.jpg" alt="《{esc(c["title"])}》封面" width="64" height="64" loading="lazy">'
@@ -524,17 +527,93 @@ def covers_list(items) -> str:
     return f'<ul class="covers-list">{rows}</ul>'
 
 
+def cover_track_id(c) -> str:
+    return f"cover-{c['slug']}"
+
+
+def cover_track_html(c, i: int) -> str:
+    tid, title = esc(cover_track_id(c)), esc(c["title"])
+    page = f"/covers/{esc(c['slug'])}/"
+    credit = f"原词 {c['lyricist']} · 原曲 {c['composer']} · 原唱 {c['original_singer']}"
+    # 没有脚本时「试听」打开这首的单曲页，不直接链音频文件
+    return f"""
+<li class="track" id="{tid}">
+  <img class="tcover" src="{page}cover.jpg" alt="《{title}》封面" width="{TRACK_PX}" height="{TRACK_PX}" loading="lazy">
+  <div class="tbody">
+    <h3><span class="no">{i:02d}</span>{title}<span class="dur">{mmss(c.get('duration_s'))}</span></h3>
+    <p class="credit" data-lint="skip">{esc(credit)}</p>
+    <p class="intro" data-lint="skip">{esc(c['intro'])}</p>
+    <div class="actions">
+      <a class="play" href="{page}" data-track="{tid}" aria-pressed="false">{ICON_PLAY}<span>试听</span></a>
+      <button class="share" type="button" data-share="{tid}" data-share-url="{page}" aria-label="分享《{title}》：复制这首的链接">{ICON_SHARE}<span>分享</span></button>
+    </div>
+  </div>
+</li>"""
+
+
 def covers_section(items) -> str:
     if not items:
         return ""
-    return ('\n<section class="album" id="covers" aria-labelledby="h-covers">\n'
-            f'  <h2 id="h-covers">翻唱</h2>\n  {covers_list(items)}\n</section>')
+    first = items[0]
+    rows = "".join(cover_track_html(c, i) for i, c in enumerate(items, 1))
+    return f"""
+<section class="album" id="covers" aria-labelledby="h-covers">
+  <div class="ahead">
+    <img class="acover" src="/covers/{esc(first['slug'])}/cover.jpg" alt="合集《{COVERS_ALBUM}》封面" width="{ALBUM_PX}" height="{ALBUM_PX}" loading="lazy">
+    <div class="ameta">
+      <p class="kicker">合集 · {len(items)} 首</p>
+      <h2 id="h-covers">{COVERS_ALBUM}</h2>
+      <div class="aintro"><p>{COVERS_INTRO}</p></div>
+      <p><button class="play-all" type="button" data-album="covers">{ICON_PLAY}播放整张</button></p>
+    </div>
+  </div>
+  <ol class="tracks">{rows}
+  </ol>
+</section>"""
+
+
+def cover_player_track(c, site_base: str) -> dict:
+    """播放条用的一条。stat 是统计里的名字，和单曲页记的是同一个，以前的数接得上。"""
+    d = f"/covers/{c['slug']}/"
+    return {
+        "id": cover_track_id(c), "title": c["title"], "album": "covers", "albumTitle": COVERS_ALBUM,
+        "src": d + "song.m4a", "cover": d + "cover.jpg", "coverAbs": site_base + d + "cover.jpg",
+        "coverSizes": "1080x1080", "duration": c.get("duration_s"), "artist": c["performer"],
+        "stat": f"play-cover:{c['slug']}",
+    }
+
+
+def covers_problems(page: str) -> list[str]:
+    """音乐页上的翻唱：每首当页能试听，不许有下载、歌词、平台链接。直接读页面内容核。"""
+    items = published_covers()
+    if not items:
+        return []
+    sec = re.search(r'<section class="album" id="covers".*?</section>', page, re.S)
+    if not sec:
+        return ["音乐页缺翻唱那一段"]
+    sec, bad = sec[0], []
+    data = re.search(r'<script type="application/json" id="music-data">(.*?)</script>', page, re.S)
+    tracks = {t["id"]: t for t in json.loads(data[1])["tracks"]} if data else {}
+    for c in items:
+        tid = cover_track_id(c)
+        row = re.search(rf'<li class="track" id="{re.escape(tid)}">.*?</li>', sec, re.S)
+        if not row or not re.search(rf'<a class="play"[^>]*data-track="{re.escape(tid)}"[^>]*>.*?<span>试听</span>', row[0], re.S):
+            bad.append(f"音乐页的翻唱《{c['title']}》当页没有「试听」")
+        if (tracks.get(tid) or {}).get("src") != f"/covers/{c['slug']}/song.m4a":
+            bad.append(f"播放条里缺翻唱《{c['title']}》，或音频地址不对")
+    if re.search(r'class="dl"|<a\b[^>]*\sdownload\b|下载无损|href="[^"]*(releases/download|\.(m4a|mp3|wav|flac|aac)\b)', sec, re.I):
+        bad.append("音乐页的翻唱那一段出现了下载按钮或下载链接：翻唱只能听")
+    if "<pre" in sec or "<summary>歌词" in sec:
+        bad.append("音乐页的翻唱那一段贴了歌词")
+    if 'class="pf"' in sec:
+        bad.append("音乐页的翻唱那一段写了平台链接")
+    return bad
 
 
 def jump_items(cat):
     items = [(al["id"], al["title"], len(al["tracks"])) for al in cat["albums"]]
     n = len(published_covers())
-    return items + ([("covers", "翻唱", n)] if n else [])
+    return items + ([("covers", COVERS_ALBUM, n)] if n else [])
 
 
 def render(cat, links, site) -> str:
@@ -543,8 +622,8 @@ def render(cat, links, site) -> str:
     n_tracks = sum(len(al["tracks"]) for al in cat["albums"])
 
     covers = published_covers()
-    # 翻唱那一段很短，顶不到上沿，滚到页底时让它亮
-    nav = site_mod.jumpbar_html("合集", jump_items(cat), "首", bottom_last=bool(covers))
+    # 最后一张合集可能很短，顶不到上沿，滚到页底时让它亮
+    nav = site_mod.jumpbar_html("合集", jump_items(cat), "首", bottom_last=True)
     sections, player_tracks = [], []
     for al in cat["albums"]:
         rows = []
@@ -574,6 +653,8 @@ def render(cat, links, site) -> str:
   </ol>
 </section>""")
 
+    player_tracks += [cover_player_track(c, site["url"].rstrip("/")) for c in covers]
+
     data_json = json.dumps({"artist": ARTIST["name"], "tracks": player_tracks, "renamed": RENAMED}, ensure_ascii=False)
     data_json = data_json.replace("</", "<\\/")
     page = PAGE_TMPL.format(
@@ -585,14 +666,15 @@ def render(cat, links, site) -> str:
         nav=nav,
         sections="".join(sections),
         covers=covers_section(covers),
-        covers_css=f'\n<link rel="stylesheet" href="/assets/covers.css?v={asset_hash(COVERS_CSS)}">' if covers else "",
         data_json=data_json,
         icon_prev=ICON_PREV, icon_play=ICON_PLAY, icon_next=ICON_NEXT,
         v_site=asset_hash(SITE_CSS), v_css=asset_hash(MUSIC / "music.css"), v_js=asset_hash(MUSIC / "player.js"),
         v_jcss=asset_hash(ROOT / "assets" / "jumpbar.css"), v_jjs=asset_hash(ROOT / "assets" / "jumpbar.js"),
     )
-    extra = (f'<p>{esc(AI_NOTE)}</p>'
-             f'<p>{len(cat["albums"])} 张合集，{n_tracks} 首。更新于 {esc(cat["updated"])}。</p>')
+    # 页脚：原创和翻唱分开数
+    count = (f'原创 {len(cat["albums"])} 张合集、{n_tracks} 首，另有翻唱 {len(covers)} 首。' if covers
+             else f'{len(cat["albums"])} 张合集，{n_tracks} 首。')
+    extra = f'<p>{esc(AI_NOTE)}</p><p>{count}更新于 {esc(cat["updated"])}。</p>'
     return site_mod.fill(page, site, "/music/", extra)
 
 
@@ -625,13 +707,16 @@ PAGE_TMPL = """<!doctype html>
 <link rel="apple-touch-icon" href="img/avatar.jpg">
 <link rel="stylesheet" href="../assets/site.css?v={v_site}">
 <link rel="stylesheet" href="/assets/jumpbar.css?v={v_jcss}">
-<link rel="stylesheet" href="music.css?v={v_css}">{covers_css}
+<link rel="stylesheet" href="music.css?v={v_css}">
 <!-- site:head --><!-- /site:head -->
 <!-- 这一页由 tools/build_music.py 生成，不手改。改链接改 music/data/links.json，改导航改 _data/site.json。 -->
 </head>
 <body>
 <header><!-- site:nav --><!-- /site:nav --></header>
 <div class="wrap">
+<main>
+<div class="jumplayout">
+<div class="jumpintro">
 <header class="artist">
   <img src="img/avatar.jpg" alt="半渡旅人头像" width="320" height="320">
   <div>
@@ -639,7 +724,6 @@ PAGE_TMPL = """<!doctype html>
     <p class="tagline" data-lint="skip">{tagline}</p>
   </div>
 </header>
-<main>
 <div class="notes">
   <div class="note">
     <h2>在哪听</h2>
@@ -651,8 +735,11 @@ PAGE_TMPL = """<!doctype html>
     <p>iPhone 不能从网页直接导进音乐 App，只有 Mac 能。</p>
   </div>
 </div>
+</div>
 {nav}
-{sections}{covers}
+<div class="jumpbody">{sections}{covers}
+</div>
+</div>
 </main>
 </div>
 <!-- site:footer --><!-- /site:footer -->
@@ -796,7 +883,8 @@ def cmd_check(a) -> None:
     cat, links, music, pages = build_all()
     bad = check(cat, links)
     bad += site_mod.jumpbar_problems(PAGE.read_text(encoding="utf-8"), jump_items(cat), "首", "album",
-                                     ('<li class="track"', '<li class="cover-row"'))
+                                     '<li class="track"')
+    bad += covers_problems(PAGE.read_text(encoding="utf-8"))
     if PAGE.read_text(encoding="utf-8") != music:
         bad.append("music/index.html 和数据对不上，跑 python3 tools/build_music.py build")
     for path, text in pages.items():
