@@ -79,9 +79,9 @@
     },
     "another-life": {
       "links": {
-        "qishui": "",
-        "qq": "",
-        "netease": ""
+        "qishui": "https://music.douyin.com/qishui/share/album?album_id=7723981257541355563",
+        "qq": "https://y.qq.com/n/ryqq_v2/albumDetail/001nxasS0VHvGg",
+        "netease": "https://music.163.com/album?id=617931083"
       }
     }
   },
@@ -332,28 +332,28 @@
     "chengdu-xueling-chunhui": {
       "file": "xueling-chunhui",
       "links": {
-        "qishui": "",
-        "qq": "",
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7723308704175654953",
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/002KaWSr0YmHYI",
         "bilibili": "",
-        "netease": ""
+        "netease": "https://music.163.com/song?id=3678077936"
       }
     },
     "chengdu-huanhua-yanhuo": {
       "file": "huanhua-yanhuo",
       "links": {
-        "qishui": "",
-        "qq": "",
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7723308704175753257",
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/0028SsWn2nDtXn",
         "bilibili": "",
-        "netease": ""
+        "netease": "https://music.163.com/song?id=3678076774"
       }
     },
     "another-life": {
       "file": "another-life",
       "links": {
-        "qishui": "",
-        "qq": "",
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7723981257541371947",
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/001s9Hoq2jqpyP",
         "bilibili": "",
-        "netease": ""
+        "netease": "https://music.163.com/song?id=3678704865"
       }
     }
   }
