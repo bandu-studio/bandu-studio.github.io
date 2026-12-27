@@ -1,4 +1,4 @@
-// 「找我聊」页：录屏进了视野播一遍，账号的复制按钮。没有脚本时录屏停在封面图，账号照样能长按选中。
+// 「找我聊」页：录屏进了视野播一遍，账号的复制按钮，聊天关着时给旧链接的一句话。没有脚本时录屏停在封面图，账号照样能长按选中。
 (function () {
   'use strict';
 
@@ -36,6 +36,24 @@
       still.addEventListener('change', changed);
       narrow.addEventListener('change', changed);
     }
+  }
+
+  // 网页聊天关着时，回信里的旧链接（#c=凭证）还会被点开：告诉他去哪聊，凭证从地址里抹掉。
+  // 页面上挂着 chat.js 时不动手，凭证留给它读
+  function oldLink() {
+    if (location.hash.indexOf('#c=') !== 0) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    var h1 = document.querySelector('main h1');
+    if (!h1 || document.querySelector('.chat-closed')) return;
+    var p = document.createElement('p');
+    p.className = 'chat-closed';
+    p.setAttribute('role', 'status');
+    p.textContent = '网页聊天先关了。想聊，去下面四个平台给「半渡旅人」发私信。';
+    h1.parentNode.insertBefore(p, h1.nextSibling);
+  }
+  if (!document.querySelector('script[src*="/assets/chat.js"]')) {
+    oldLink();
+    window.addEventListener('hashchange', oldLink);
   }
 
   // 复制账号
