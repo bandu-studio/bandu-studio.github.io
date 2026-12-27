@@ -1,5 +1,5 @@
 {
-  "说明": "视频页的正本。改完跑 python3 tools/build_video.py build，再跑 check。片子文件在 bandu-films 仓库，网址是 /films/<英文名>-720p.mp4 和 -1080p.mp4。bytes 照那边的 manifest.json 填。latest 是首页放封面的那一条。channels 是视频号的完整网址，空着就不出按钮。",
+  "说明": "视频页的正本。改完跑 python3 tools/build_video.py build，再跑 check。片子文件在 bandu-films 仓库，网址是 /films/<英文名>-720p.mp4 和 -1080p.mp4。bytes 照那边的 manifest.json 填。latest 是首页放封面的那一条，只能是横版。published 是这条片在 B 站的发布日，写成 YYYY-MM-DD，页面上不显示。vertical 写 true 的是竖版片，封面要 720×1280。channels 是视频号的完整网址，空着就不出按钮。",
   "latest": "christmas-sleigh",
   "sections": [
     {
@@ -11,6 +11,7 @@
           "id": "christmas-sleigh",
           "title": "圣诞老人的雪橇掉进了游乐园",
           "subtitle": "十二点前飞不起来，谁都收不到礼物",
+          "published": "2026-12-24",
           "duration_s": 180.0,
           "intro": [
             "平安夜，一场暴风雪把圣诞老人的雪橇卷进了游乐园，八只驯鹿散了满园。",
@@ -26,6 +27,7 @@
           "id": "lost-ellipsis",
           "title": "游乐园弄丢了一个省略号",
           "subtitle": "找不到它，乐园就不开灯",
+          "published": "2026-11-27",
           "duration_s": 98.4,
           "intro": [
             "游乐园的灯只亮了一半，长椅上坐着一个只会说“……”的小家伙。",
@@ -41,6 +43,7 @@
           "id": "how-chunjuan-was-born",
           "title": "春卷如何诞生",
           "subtitle": "AI短片的角色一致性与质感",
+          "published": "2026-11-28",
           "duration_s": 60.0,
           "intro": [
             "用 AI 做短片，最难的是角色每一镜都长得不一样。",
@@ -56,6 +59,7 @@
           "id": "bike-through-paintings",
           "title": "骑车闯进世界名画",
           "subtitle": "八大山人的鸟都翻白眼了",
+          "published": "2026-11-26",
           "duration_s": 49.2,
           "intro": [
             "洞穴岩画、敦煌飞天、清明上河图、浮世绘、星夜，最后一格是像素游戏。",
@@ -78,6 +82,7 @@
           "id": "china-railway",
           "title": "中国铁路",
           "subtitle": "76年怎么长成一张网？",
+          "published": "2026-11-29",
           "duration_s": 167.1,
           "intro": [
             "1949 年，全国铁路 2.18 万公里，能勉强通车的只有 1.1 万。",
@@ -93,6 +98,7 @@
           "id": "metro-shenyang",
           "title": "沈阳地铁",
           "subtitle": "挖好的隧道，当年灌满了水",
+          "published": "2026-12-08",
           "duration_s": 80.0,
           "intro": [
             "1974 年起，沈阳挖了 8 年地铁，1982 年停工，挖好的隧道灌满了水。",
@@ -108,6 +114,7 @@
           "id": "metro-changchun",
           "title": "长春地铁",
           "subtitle": "2002年的1号线，现在叫3号线",
+          "published": "2026-12-09",
           "duration_s": 80.0,
           "intro": [
             "2002 年长春通了头一条轨道线，车票上印的是「长春轻轨1号线」。",
@@ -118,6 +125,53 @@
           "douyin": "7712440332461411626",
           "channels": "",
           "bytes": {"720p": 26304279, "1080p": 62878633}
+        }
+      ]
+    },
+    {
+      "id": "ai-history",
+      "title": "AI发展史",
+      "lead": "从 1956 年那个夏天讲起，机器怎么一步步学会说话。",
+      "films": [
+        {
+          "id": "ai-summer",
+          "title": "AI发展史｜预计用时一个夏天",
+          "subtitle": "说好一个夏天，最后用了 70 个",
+          "published": "2026-11-27",
+          "duration_s": 199.4,
+          "intro": [
+            "1956 年夏天，十个人接了个任务：两个月，让机器模拟人的智能。",
+            "春卷一人分饰多角，从下棋的深蓝、AlphaGo，一路演到今天会聊天的 AI。",
+            "预计用时一个夏天，任务卡上的实际用时写到了 70 个夏天。"
+          ],
+          "bilibili": "BV1ny1jzjEkr",
+          "douyin": "7710695397919952147",
+          "channels": "",
+          "bytes": {"720p": 38704241, "1080p": 44655537}
+        }
+      ]
+    },
+    {
+      "id": "zhijian",
+      "title": "纸间微甜",
+      "lead": "一首歌一个立体纸雕小故事，把心动与陪伴唱进纸页光影里。",
+      "films": [
+        {
+          "id": "paper-planes",
+          "title": "两只纸飞机",
+          "subtitle": "那句不敢开口的喜欢，我折成纸飞机飞向了你",
+          "published": "2026-12-16",
+          "duration_s": 135.4,
+          "vertical": true,
+          "intro": [
+            "月亮底下两座小山，男孩和女孩一人站一座。",
+            "不敢当面说的话，他折成纸飞机飞了过去，她打开，里面是一颗心。",
+            "后来两个人牵着手，走过挂灯笼的夜晚、绿草地和下雪天。"
+          ],
+          "bilibili": "BV1ihmUzAEAZ",
+          "douyin": "7719823793434152234",
+          "channels": "",
+          "bytes": {"720p": 45236027, "1080p": 83447601}
         }
       ]
     }

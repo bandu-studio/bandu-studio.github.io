@@ -21,6 +21,7 @@ import json
 import os
 import re
 import sys
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -39,6 +40,7 @@ FILMS_URL = "/films/"
 TIERS = ("720p", "1080p")
 COVER_MAX = 200_000          # 每张封面
 COVER_SIZE = (1280, 720)
+TALL_SIZE = (720, 1280)      # 竖版片子的封面和画面
 SHARE_SIZE = (1200, 630)
 FILE_MAX = 95_000_000        # 单个片子。GitHub 单个文件上限 100 MB
 AVG_720_MAX = 4_000_000      # 720p 整个文件的平均码率，比特每秒
@@ -78,7 +80,14 @@ def file_name(f, tier) -> str:
     return f"{f['id']}-{tier}.mp4"
 
 
+def cover_size(f):
+    return TALL_SIZE if f.get("vertical") else COVER_SIZE
+
+
 def card(f, cls: str) -> str:
+    w, h = cover_size(f)
+    if f.get("vertical"):
+        cls += " tall"
     title = esc(f["title"])
     src = FILMS_URL + file_name(f, "720p")
     links = []
@@ -91,7 +100,7 @@ def card(f, cls: str) -> str:
     intro = "".join(f"<p>{esc(x)}</p>" for x in f["intro"])
     return f"""
 <article class="film{cls}" id="{esc(f['id'])}" aria-labelledby="h-{esc(f['id'])}">
-  <video controls playsinline webkit-playsinline x5-playsinline preload="none" poster="img/{esc(f['id'])}.jpg?v={asset_hash(IMG / (f['id'] + '.jpg'))}" width="1280" height="720" aria-label="《{title}》">
+  <video controls playsinline webkit-playsinline x5-playsinline preload="none" poster="img/{esc(f['id'])}.jpg?v={asset_hash(IMG / (f['id'] + '.jpg'))}" width="{w}" height="{h}" aria-label="《{title}》">
     <source src="{src}" type="video/mp4">
     <a href="{src}">播放《{title}》</a>
   </video>
@@ -240,7 +249,7 @@ def sha256_file(p: Path) -> str:
 
 def check_images(data) -> list[str]:
     bad = []
-    want = [(IMG / f"{f['id']}.jpg", COVER_SIZE) for f in films(data)] + [(IMG / "share.jpg", SHARE_SIZE)]
+    want = [(IMG / f"{f['id']}.jpg", cover_size(f)) for f in films(data)] + [(IMG / "share.jpg", SHARE_SIZE)]
     for p, size in want:
         rel = p.relative_to(ROOT)
         if not p.is_file():
@@ -273,6 +282,9 @@ def check_films(data, d: Path | None) -> list[str]:
                 bad.append(f"片子超过大小限制：{name} {size / 1e6:.1f} MB")
             if tier == "720p" and size * 8 / f["duration_s"] > AVG_720_MAX:
                 bad.append(f"720p 码率超限：{name} 平均 {size * 8 / f['duration_s'] / 1e6:.2f} Mbps")
+            m_size = manifest.get(name, {})
+            if m_size and (m_size["height"] > m_size["width"]) != bool(f.get("vertical")):
+                bad.append(f"横竖和 films.json 对不上：{name}，竖版要写 \"vertical\": true")
             if size != f["bytes"][tier]:
                 bad.append(f"films.json 和片子对不上：{name} 实际 {size} 字节，写的是 {f['bytes'][tier]}")
             m = manifest.get(name)
@@ -317,7 +329,15 @@ def check(data, site, d) -> list[str]:
     if PAGE.is_file():
         bad += site_mod.jumpbar_problems(PAGE.read_text(encoding="utf-8"), jump_items(data), "条", "part", '<article class="film')
     bad += site_mod.stats_problems(site)
+    if any(f["id"] == data["latest"] and f.get("vertical") for f in films(data)):
+        bad.append("首页的最新片位置只放横版，latest 换一条")
     for f in films(data):
+        try:
+            ok = date.fromisoformat(f.get("published", "")).isoformat() == f["published"]
+        except ValueError:
+            ok = False
+        if not ok:
+            bad.append(f"{f['title']} 缺 published，或不是 YYYY-MM-DD")
         if f.get("channels") and not f["channels"].startswith("https://"):
             bad.append(f"{f['title']} 的视频号链接不是 https 开头：{f['channels']}")
     return bad + check_words(data, page) + check_films(data, d)

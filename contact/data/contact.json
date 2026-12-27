@@ -1,5 +1,5 @@
 {
-  "说明": "「找我聊」页的正本。改完跑 python3 tools/build_contact.py build，再跑 check。这一页不写价钱，不放微信号和二维码，不写做片用的工具和模型名。cards 里 film 是视频页上那条片的英文名，封面用 video/img/ 里的同名图。没有 film 的卡片放录屏，占一整行，读 contact/media/<video>-wide 和 -narrow 两份。chat 是网页聊天小窗，脚本和样式在 assets/chat.*，后端在 tools/chat/，enabled 为 false 时页面上没有它。",
+  "说明": "「找我聊」页的正本。改完跑 python3 tools/build_contact.py build，再跑 check。这一页不写价钱，不放微信号和二维码，不写做片用的工具和模型名。cards 里 film 是视频页上那条片的英文名，封面用 video/img/ 里的同名图。没有 film 的卡片放录屏，占一整行，读 contact/media/<video>-wide 和 -narrow 两份。chat 是网页聊天小窗，脚本和样式在 assets/chat.*，后端在 tools/chat/，enabled 为 false 时页面上没有它。about 和 watch_only 这两样给对外聊天时查，页面不显示。",
   "title": "找我聊",
   "lead": "想做片，想把 AI 用进自己的活，或者在做少儿 AI 教育，都可以来聊。",
   "cards_title": "看看做过的",
@@ -28,6 +28,10 @@
     {"id": "xiaohongshu", "name": "小红书号", "number": "3895577816", "url": "https://www.xiaohongshu.com/user/profile/62c50d33000000001902a29f"},
     {"id": "bilibili", "name": "B 站", "url": "https://space.bilibili.com/3464891", "text": "space.bilibili.com/3464891"},
     {"id": "channels", "name": "视频号", "url": "https://weixin.qq.com/sph/AV1z9ySUKz", "text": "搜「半渡旅人」，或从这条片点头像进主页"}
+  ],
+  "about": "半渡旅人的主角叫春卷，一个 AI，不是吃的那种。怕冷，一冷就拿围巾把自己裹成一卷，等春天。制作人在后台：做片、给孩子讲 AI，都能私信聊。做的视频和自己的歌放在 bandu.studio，可以免费下载。",
+  "watch_only": [
+    {"id": "youtube", "name": "YouTube 频道「半渡旅人 Bandu Traveler」", "url": "https://www.youtube.com/channel/UCXkweAcHZgNLhRorN7SgLYw", "note": "只能看片，不收私信。"}
   ],
   "tips": [
     "来的时候先说三件事：给谁看，大概多长，什么时候要。有喜欢的参考片，也发一条。",
