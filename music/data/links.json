@@ -76,6 +76,13 @@
         "qq": "",
         "netease": ""
       }
+    },
+    "another-life": {
+      "links": {
+        "qishui": "",
+        "qq": "",
+        "netease": ""
+      }
     }
   },
   "tracks": {
@@ -333,6 +340,15 @@
     },
     "chengdu-huanhua-yanhuo": {
       "file": "huanhua-yanhuo",
+      "links": {
+        "qishui": "",
+        "qq": "",
+        "bilibili": "",
+        "netease": ""
+      }
+    },
+    "another-life": {
+      "file": "another-life",
       "links": {
         "qishui": "",
         "qq": "",
