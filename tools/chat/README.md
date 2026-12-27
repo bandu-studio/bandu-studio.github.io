@@ -123,6 +123,30 @@ npm run db:local
 npx wrangler dev --var ADMIN_KEY:随便一串至少24位的字 --var HASH_KEY:另一串至少24位的字 --var ALLOWED_ORIGIN:http://127.0.0.1:8000
 ```
 
+## 怎么关、怎么重开
+
+现在是关着的。页面和后端各有一个开关。
+
+| 开关 | 在哪 | 关 | 开 |
+|---|---|---|---|
+| 页面上的小窗 | `contact/data/contact.json` 的 `chat.enabled` | `false` | `true` |
+| 后端收不收新话 | `wrangler.jsonc` 里 `vars` 的 `CHAT_CLOSED` | `"1"` | 删掉这一行 |
+
+关着时：
+
+- `POST /start` 和 `POST /send` 回 503 和一句去处。库里不写东西，不叫醒。
+- `GET /poll`、回话页、管理命令、状态那一行照旧。库里的记录不动，90 天清理照旧。
+- 拿回信里的旧链接打开「找我聊」页，看到一句去处，地址里的凭证抹掉。
+- 所以这时在窗口里回的话，客人在新开的页面上看不到。通知邮件仍写着「也能接着聊」。
+- `assets/chat.*` 留着，还开着的旧页要用。
+
+重开分两步：
+
+1. 删掉 `CHAT_CLOSED`，照下面的办法部署后端。
+2. `enabled` 改回 `true`，跑 `python3 tools/build_contact.py build` 和 `check`，推 `main`。
+
+关的时候反过来，先撤页面，再部署后端。
+
 ## 部署：试用的和正式的分开
 
 `wrangler.jsonc` 里的数据库编号是占位。部署前另出一份配置，它不进仓库。

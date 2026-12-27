@@ -5,7 +5,7 @@ import { AGENT_RE, ASNS, LINK, MESSAGE } from "../../edge/src/rules.js";
 import { UNDRAFTED, desk, draftRoutes, dropDraft, logoutAll, newSetup, status, sweep } from "./desk.js";
 import { Reply, body, bump, find, hex, json, letter, mask, newToken, number, random, replyText, salted, sameKey, today } from "./lib.js";
 import { detect } from "./match.js";
-import { FALLBACK, FULL, GONE, OOPS, SCRIPTS } from "./replies.js";
+import { CLOSED, FALLBACK, FULL, GONE, OOPS, SCRIPTS } from "./replies.js";
 
 const DAY = 86_400_000;
 const KEEP = 90 * DAY;
@@ -365,6 +365,10 @@ export default {
           status: 204,
           headers: { ...cors, "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Max-Age": "86400" },
         });
+      }
+      // 关着时不收新话。放在认凭证、限量、写库、叫醒、当场回的前面；带着跨域头，还开着的旧页才显示得出这句
+      if (env.CHAT_CLOSED === "1" && request.method === "POST" && (pathname === "/start" || pathname === "/send")) {
+        return json({ error: CLOSED }, 503, cors);
       }
       const handler = guest[`${request.method} ${pathname}`];
       return handler ? json(await handler(request, env, ctx), 200, cors) : json({ error: "没有这个接口。" }, 404, cors);

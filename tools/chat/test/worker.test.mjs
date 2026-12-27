@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
 import { Miniflare, Response, convertV4MiniflareOptions } from "miniflare";
-import { FALLBACK, FULL, SCRIPTS } from "../src/replies.js";
+import { CLOSED, FALLBACK, FULL, SCRIPTS } from "../src/replies.js";
 
 const BUNDLE = readFileSync(new URL("../dist/index.js", import.meta.url), "utf8");
 const SCHEMA = readFileSync(new URL("../schema.sql", import.meta.url), "utf8")
@@ -26,7 +26,8 @@ async function start(vars = {}, { wake = 200, resend = 200 } = {}) {
       compatibilityDate: "2026-12-01",
       cf: false,
       d1Databases: ["DB"],
-      bindings: { ADMIN_KEY: KEY, HASH_KEY, ...vars },
+      // 下面的测试都是聊天开着测的。关着的另写在「聊天关着」那一组
+      bindings: { ADMIN_KEY: KEY, HASH_KEY, CHAT_CLOSED: "0", ...vars },
       handleStructuredLogs({ message }) {
         seen.logs.push(message);
       },
@@ -180,6 +181,49 @@ describe("给网页用的接口", () => {
     assert.equal((await w.row(`SELECT COUNT(*) AS n FROM messages WHERE conversation_id = '${id}'`)).n, 0);
     assert.equal((await w.call("GET", "/poll", { token: t })).status, 401);
     assert.equal((await w.call("POST", "/forget", { token: t })).status, 401);
+  });
+});
+
+describe("聊天关着", () => {
+  const TOKEN = "a".repeat(43);
+  let w;
+  before(async () => {
+    w = await start({ CHAT_CLOSED: "1", WAKE_URL: "https://wake.example.com/hook" });
+    const now = Date.now();
+    await w.db.prepare("INSERT INTO conversations (id, token, email, created_at, updated_at, polled_at) VALUES ('old', ?1, 'old@example.com', ?2, ?2, ?2)").bind(TOKEN, now).run();
+    await w.db.prepare("INSERT INTO messages (conversation_id, role, text, created_at) VALUES ('old', 'guest', '以前的话', ?1)").bind(now).run();
+  });
+  after(() => w.mf.dispose());
+  const counts = () => w.row(
+    "SELECT (SELECT COUNT(*) FROM conversations) c, (SELECT COUNT(*) FROM messages) m, (SELECT COUNT(*) FROM counters) n, (SELECT COUNT(*) FROM salts) s",
+  );
+
+  test("start 和 send 都回 503 和那句话，带跨域头；库里不多东西，不叫醒", async () => {
+    const before = await counts();
+    for (const [path, o] of [
+      ["/start", { body: { email: "a@example.com" } }],
+      ["/start", { raw: "读不懂" }],
+      ["/send", { token: TOKEN, body: { text: "这个怎么做的" } }],
+      ["/send", { token: "b".repeat(43), body: { text: "你好" } }],
+      ["/send", {}],
+    ]) {
+      const r = await w.call("POST", path, o);
+      assert.equal(r.status, 503, path);
+      assert.equal(r.data.error, CLOSED);
+      assert.equal(r.headers.get("Access-Control-Allow-Origin"), SITE);
+    }
+    await pause(200);
+    assert.deepEqual(await counts(), before);
+    assert.equal(w.seen.wake.length, 0);
+    assert.equal((await w.call("OPTIONS", "/send")).status, 204);
+    assert.equal((await w.call("POST", "/send", { origin: "https://evil.example.com" })).status, 403);
+  });
+
+  test("poll 和管理接口照常", async () => {
+    assert.deepEqual((await w.poll(TOKEN)).map((m) => m.text), ["以前的话"]);
+    assert.equal((await w.admin("GET", "/admin/new")).data.conversations[0].conversation, "old");
+    assert.equal((await w.admin("POST", "/admin/reply", { body: { conversation: "old", text: "回你" } })).status, 200);
+    assert.deepEqual((await w.poll(TOKEN)).map((m) => m.text), ["以前的话", "回你"]);
   });
 });
 

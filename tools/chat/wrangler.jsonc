@@ -17,6 +17,7 @@
   "triggers": { "crons": ["*/10 * * * *"] },
   "vars": {
     "ALLOWED_ORIGIN": "https://bandu.studio",
+    "CHAT_CLOSED": "1",
     "LIMIT_EMAIL_PER_DAY": "20",
     "LIMIT_SOURCE_STARTS_PER_DAY": "20",
     "LIMIT_SITE_PER_DAY": "300",

@@ -43,7 +43,8 @@ async function start({ vars = {}, schema = SCHEMA, port, onWake } = {}) {
       d1Databases: ["DB"],
       // 值是 undefined 的当作没配
       bindings: Object.fromEntries(
-        Object.entries({ ADMIN_KEY: KEY, HASH_KEY: "test-hash-key-0123456789abcdefg", STATUS_KEY: STATUS, GATE_KEY: GATE, RESEND_API_KEY: "re_test", MAIL_FROM: "chat@example.com", ...vars })
+        // CHAT_CLOSED 是 "0"：除了单写的那条，都是聊天开着测的
+        Object.entries({ CHAT_CLOSED: "0", ADMIN_KEY: KEY, HASH_KEY: "test-hash-key-0123456789abcdefg", STATUS_KEY: STATUS, GATE_KEY: GATE, RESEND_API_KEY: "re_test", MAIL_FROM: "chat@example.com", ...vars })
           .filter(([, v]) => v !== undefined),
       ),
       async outboundService(request) {
@@ -591,6 +592,23 @@ describe("拟过稿的话不再列、不再叫", () => {
     await owe(g);
     await cron();
     assert.ok(await until(() => hooks === count + 2), "定时补叫");
+  });
+});
+
+describe("聊天关着时的回话页和状态那一行", () => {
+  test("照常列出、发得出去，状态照给", async () => {
+    const w = await start({ vars: { CHAT_CLOSED: "1" } });
+    const now = Date.now();
+    await w.db.prepare("INSERT INTO conversations (id, token, email, created_at, updated_at, polled_at) VALUES ('old', ?1, 'old@example.com', ?2, ?2, ?2)").bind("a".repeat(43), now).run();
+    await w.db.prepare("INSERT INTO messages (conversation_id, role, text, created_at) VALUES ('old', 'guest', '以前的话', ?1)").bind(now - 11 * MINUTE).run();
+    const list = (await w.home("GET", "/desk/api/list", { way: "tailnet" })).data;
+    assert.equal(list.unseen[0].conversation, "old");
+    const sent = await w.home("POST", "/desk/api/send", { way: "tailnet", body: { conversation: "old", draft: null, upto: list.unseen[0].messages.at(-1).seq, text: "回你", subject: "" } });
+    assert.equal(sent.status, 200, JSON.stringify(sent.data));
+    const state = await w.call("GET", `/status/${STATUS}.json`, { origin: null });
+    assert.equal(state.status, 200);
+    assert.equal(state.data.state, "ok");
+    await w.mf.dispose();
   });
 });
 

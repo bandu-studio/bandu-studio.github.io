@@ -17,3 +17,6 @@ export const FALLBACK = "收到了，我看一下。有结果在这里回你，�
 export const FULL = "今天的留言满了，先去平台上给「半渡旅人」发私信。";
 export const OOPS = "出了点问题，过一会儿再试，或者去平台上给「半渡旅人」发私信。";
 export const GONE = "这次聊天的记录已经没有了，重新留个邮箱就行。";
+
+/** 网页聊天关着时，回给开始聊和发送的话 */
+export const CLOSED = "网页聊天先关了，去抖音、小红书、B 站或视频号给「半渡旅人」发私信。";
