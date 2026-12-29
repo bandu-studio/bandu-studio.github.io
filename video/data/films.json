@@ -1,12 +1,29 @@
 {
-  "说明": "视频页的正本。改完跑 python3 tools/build_video.py build，再跑 check。片子文件在 bandu-films 仓库，网址是 /films/<英文名>-720p.mp4 和 -1080p.mp4。bytes 照那边的 manifest.json 填。latest 是首页放封面的那一条，只能是横版。published 是这条片在 B 站的发布日，写成 YYYY-MM-DD，页面上不显示。vertical 写 true 的是竖版片，封面要 720×1280。channels 是视频号的完整网址，空着就不出按钮。",
-  "latest": "christmas-sleigh",
+  "说明": "视频页的正本。改完跑 python3 tools/build_video.py build，再跑 check。片子文件默认在 bandu-films 仓库（/films/），另有新库时加 repo 字段（如 \"repo\": \"films-2\"，网址 /films-2/<英文名>-720p.mp4 和 -1080p.mp4）。bytes 照对应仓库的 manifest.json 填。latest 是首页放封面的那一条，只能是横版。published 是这条片在 B 站的发布日，写成 YYYY-MM-DD，页面上不显示。vertical 写 true 的是竖版片，封面要 720×1280。bilibili、douyin、channels 空着就不出按钮。",
+  "latest": "noel-wonderpark",
   "sections": [
     {
       "id": "chunjuan",
       "title": "春卷",
       "lead": "春卷，一个 AI，不是吃的那种。怕冷，一冷就拿围巾把自己裹成一卷，等春天。",
       "films": [
+        {
+          "id": "noel-wonderpark",
+          "repo": "films-2",
+          "title": "春卷的圣诞狂欢夜",
+          "subtitle": "游乐园玩了一圈，攒了六张合照",
+          "published": "2026-12-30",
+          "duration_s": 96.0,
+          "intro": [
+            "试着做的一条三维圣诞小片，做完就先放上来了。",
+            "春卷和小泡在游乐园里疯玩了一整晚：坐过山车、骑旋转木马、在冰上画大爱心、喝顶着高高奶油的热可可，还敲着鼓上了摩天轮。",
+            "零点烟花炸开的时候，正好凑齐了六张合照。"
+          ],
+          "bilibili": "",
+          "douyin": "",
+          "channels": "",
+          "bytes": {"720p": 29909822, "1080p": 79931649}
+        },
         {
           "id": "christmas-sleigh",
           "title": "圣诞老人的雪橇掉进了游乐园",

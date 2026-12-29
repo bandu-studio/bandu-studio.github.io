@@ -7,8 +7,8 @@
   python3 tools/build_video.py check [--films <片子目录>]
       核页面和数据对得上、封面和片子都在、大小没超。
 
-片子不在这个仓库里。片子目录按这个顺序找：--films、环境变量 BANDU_FILMS_DIR、
-tools/local.json 的 films_dir。找不到就算没过。
+片子不在这个仓库里。片子目录按这个顺序找：--films、环境变量 BANDU_FILMS_DIRS / BANDU_FILMS_DIR、
+tools/local.json 的 films_dirs / films_dir。多个片子仓库时写 --films films=<目录> --films films-2=<目录>。找不到就算没过。
 
 这个程序只写视频页和首页的 video:latest 标记。音乐页、协议页归 tools/build_music.py。
 导航和页尾两边都从 _data/site.json 生成，谁后跑都是同一份结果。
@@ -36,7 +36,8 @@ CSS = VIDEO / "video.css"
 SITE_CSS = ROOT / "assets" / "site.css"
 HOME = ROOT / "index.html"
 
-FILMS_URL = "/films/"
+DEFAULT_REPO = "films"
+REPO_RE = re.compile(r"^[a-z0-9-]+$")
 TIERS = ("720p", "1080p")
 COVER_MAX = 200_000          # 每张封面
 COVER_SIZE = (1280, 720)
@@ -80,6 +81,14 @@ def file_name(f, tier) -> str:
     return f"{f['id']}-{tier}.mp4"
 
 
+def film_repo(f) -> str:
+    return (f.get("repo") or DEFAULT_REPO).strip()
+
+
+def films_url(f) -> str:
+    return f"/{film_repo(f)}/"
+
+
 def cover_size(f):
     return TALL_SIZE if f.get("vertical") else COVER_SIZE
 
@@ -89,14 +98,15 @@ def card(f, cls: str) -> str:
     if f.get("vertical"):
         cls += " tall"
     title = esc(f["title"])
-    src = FILMS_URL + file_name(f, "720p")
+    base_url = films_url(f)
+    src = base_url + file_name(f, "720p")
     links = []
-    if f.get("bilibili"):
-        links.append(f'<a class="pf" href="https://www.bilibili.com/video/{esc(f["bilibili"])}" rel="noopener" data-to="bilibili">B 站</a>')
-    if f.get("douyin"):
-        links.append(f'<a class="pf" href="https://www.douyin.com/video/{esc(f["douyin"])}" rel="noopener" data-to="douyin">抖音</a>')
-    if f.get("channels"):     # 视频号没有固定的网址格式，数据里填完整网址
-        links.append(f'<a class="pf" href="{esc(f["channels"])}" rel="noopener" data-to="channels" title="微信里看，电脑上扫码打开">视频号</a>')
+    if (f.get("bilibili") or "").strip():
+        links.append(f'<a class="pf" href="https://www.bilibili.com/video/{esc(f["bilibili"].strip())}" rel="noopener" data-to="bilibili">B 站</a>')
+    if (f.get("douyin") or "").strip():
+        links.append(f'<a class="pf" href="https://www.douyin.com/video/{esc(f["douyin"].strip())}" rel="noopener" data-to="douyin">抖音</a>')
+    if (f.get("channels") or "").strip():     # 视频号没有固定的网址格式，数据里填完整网址
+        links.append(f'<a class="pf" href="{esc(f["channels"].strip())}" rel="noopener" data-to="channels" title="微信里看，电脑上扫码打开">视频号</a>')
     intro = "".join(f"<p>{esc(x)}</p>" for x in f["intro"])
     return f"""
 <article class="film{cls}" id="{esc(f['id'])}" aria-labelledby="h-{esc(f['id'])}">
@@ -108,7 +118,7 @@ def card(f, cls: str) -> str:
     <h3 id="h-{esc(f['id'])}">{title}</h3>
     <p class="sub"><span>{esc(f['subtitle'])}</span><span class="dur">{mmss(f['duration_s'])}</span></p>
     <div class="intro">{intro}</div>
-    <div class="actions"><a class="dl" href="{FILMS_URL}{file_name(f, '1080p')}" download="{title}.mp4">下载 1080p · {mb(f['bytes']['1080p'])}</a>{''.join(links)}</div>
+    <div class="actions"><a class="dl" href="{base_url}{file_name(f, '1080p')}" download="{title}.mp4">下载 1080p · {mb(f['bytes']['1080p'])}</a>{''.join(links)}</div>
   </div>
 </article>"""
 
@@ -235,12 +245,35 @@ def jpeg_size(p: Path):
     return None
 
 
-def films_dir(arg) -> Path | None:
-    d = arg or os.environ.get("BANDU_FILMS_DIR")
+def parse_films_spec(spec: str) -> tuple[str, Path]:
+    if "=" in spec:
+        repo, path = spec.split("=", 1)
+        return repo.strip(), Path(path.strip())
+    return DEFAULT_REPO, Path(spec.strip())
+
+
+def films_dirs(args: list[str] | None) -> dict[str, Path]:
+    out: dict[str, Path] = {}
     local = ROOT / "tools" / "local.json"
-    if not d and local.exists():
-        d = json.loads(local.read_text(encoding="utf-8")).get("films_dir")
-    return Path(d) if d else None
+    if local.exists():
+        cfg = json.loads(local.read_text(encoding="utf-8"))
+        if cfg.get("films_dir"):
+            out[DEFAULT_REPO] = Path(cfg["films_dir"])
+        for k, v in (cfg.get("films_dirs") or {}).items():
+            if v:
+                out[k] = Path(v)
+    if os.environ.get("BANDU_FILMS_DIR"):
+        out[DEFAULT_REPO] = Path(os.environ["BANDU_FILMS_DIR"])
+    if os.environ.get("BANDU_FILMS_DIRS"):
+        for item in os.environ["BANDU_FILMS_DIRS"].split(","):
+            if item.strip():
+                k, p = parse_films_spec(item)
+                out[k] = p
+    for item in args or []:
+        if item.strip():
+            k, p = parse_films_spec(item)
+            out[k] = p
+    return out
 
 
 def sha256_file(p: Path) -> str:
@@ -266,39 +299,49 @@ def check_images(data) -> list[str]:
     return bad
 
 
-def check_films(data, d: Path | None) -> list[str]:
-    if d is None or not d.is_dir():
-        return ["找不到片子目录：用 --films、BANDU_FILMS_DIR 或 tools/local.json 的 films_dir 指一下"]
-    mp = d / "manifest.json"
-    if not mp.is_file():
-        return ["片子目录里缺 manifest.json"]
-    manifest = {x["file"]: x for x in json.loads(mp.read_text(encoding="utf-8"))["files"]}
-    bad = []
+def check_films(data, dirs: dict[str, Path]) -> list[str]:
+    by_repo: dict[str, list[dict]] = {}
     for f in films(data):
-        for tier in TIERS:
-            name = file_name(f, tier)
-            p = d / name
-            if not p.is_file():
-                bad.append(f"缺片子 {name}")
-                continue
-            size = p.stat().st_size
-            if size >= FILE_MAX:
-                bad.append(f"片子超过大小限制：{name} {size / 1e6:.1f} MB")
-            if tier == "720p" and size * 8 / f["duration_s"] > AVG_720_MAX:
-                bad.append(f"720p 码率超限：{name} 平均 {size * 8 / f['duration_s'] / 1e6:.2f} Mbps")
-            m_size = manifest.get(name, {})
-            if m_size and (m_size["height"] > m_size["width"]) != bool(f.get("vertical")):
-                bad.append(f"横竖和 films.json 对不上：{name}，竖版要写 \"vertical\": true")
-            if size != f["bytes"][tier]:
-                bad.append(f"films.json 和片子对不上：{name} 实际 {size} 字节，写的是 {f['bytes'][tier]}")
-            m = manifest.get(name)
-            if not m:
-                bad.append(f"manifest.json 里没有 {name}")
-                continue
-            if m["bytes"] != size or m["sha256"] != sha256_file(p):
-                bad.append(f"manifest.json 和片子对不上：{name}")
-            if abs(m["duration_s"] - f["duration_s"]) >= 0.1:
-                bad.append(f"时长对不上：{name} manifest 写 {m['duration_s']}，films.json 写 {f['duration_s']}")
+        by_repo.setdefault(film_repo(f), []).append(f)
+    bad = []
+    for repo, items in by_repo.items():
+        if not REPO_RE.fullmatch(repo):
+            bad.append(f"片子仓库名不合法：{repo}")
+            continue
+        d = dirs.get(repo)
+        if d is None or not d.is_dir():
+            bad.append(f"找不到片子目录（{repo}）：用 --films {repo}=<目录>、BANDU_FILMS_DIRS 或 tools/local.json 的 films_dirs 指一下")
+            continue
+        mp = d / "manifest.json"
+        if not mp.is_file():
+            bad.append(f"片子目录（{repo}）里缺 manifest.json")
+            continue
+        manifest = {x["file"]: x for x in json.loads(mp.read_text(encoding="utf-8"))["files"]}
+        for f in items:
+            for tier in TIERS:
+                name = file_name(f, tier)
+                p = d / name
+                if not p.is_file():
+                    bad.append(f"缺片子（{repo}）{name}")
+                    continue
+                size = p.stat().st_size
+                if size >= FILE_MAX:
+                    bad.append(f"片子超过大小限制：{name} {size / 1e6:.1f} MB")
+                if tier == "720p" and size * 8 / f["duration_s"] > AVG_720_MAX:
+                    bad.append(f"720p 码率超限：{name} 平均 {size * 8 / f['duration_s'] / 1e6:.2f} Mbps")
+                m_size = manifest.get(name, {})
+                if m_size and (m_size["height"] > m_size["width"]) != bool(f.get("vertical")):
+                    bad.append(f"横竖和 films.json 对不上：{name}，竖版要写 \"vertical\": true")
+                if size != f["bytes"][tier]:
+                    bad.append(f"films.json 和片子对不上：{name} 实际 {size} 字节，写的是 {f['bytes'][tier]}")
+                m = manifest.get(name)
+                if not m:
+                    bad.append(f"manifest.json（{repo}）里没有 {name}")
+                    continue
+                if m["bytes"] != size or m["sha256"] != sha256_file(p):
+                    bad.append(f"manifest.json（{repo}）和片子对不上：{name}")
+                if abs(m["duration_s"] - f["duration_s"]) >= 0.1:
+                    bad.append(f"时长对不上：{name} manifest 写 {m['duration_s']}，films.json 写 {f['duration_s']}")
     return bad
 
 
@@ -352,7 +395,7 @@ def main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("build")
     c = sub.add_parser("check")
-    c.add_argument("--films", help="片子目录")
+    c.add_argument("--films", action="append", help="片子目录（多仓库用 <仓库名>=<路径>，可多次传入）")
     a = ap.parse_args()
     data, site = load(), site_mod.load()
     if a.cmd == "build":
@@ -361,7 +404,7 @@ def main() -> None:
         HOME.write_text(home, encoding="utf-8")
         print("写了 video/index.html、index.html")
         return
-    bad = check(data, site, films_dir(a.films))
+    bad = check(data, site, films_dirs(a.films))
     if bad:
         print("\n".join(bad), file=sys.stderr)
         raise SystemExit(1)
