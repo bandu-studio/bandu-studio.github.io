@@ -152,7 +152,8 @@ def section(s, lead_film: bool) -> str:
 
 def render(data, site) -> str:
     base = site["url"].rstrip("/") + "/video/"
-    share_alt = "《" + films(data)[0]["title"] + "》封面"
+    latest_film = next(x for x in films(data) if x["id"] == data["latest"])
+    share_alt = "《" + latest_film["title"] + "》封面"
     page = PAGE_TMPL.format(
         desc=esc(DESC), base=esc(base), share_alt=esc(share_alt),
         v_share=asset_hash(IMG / "share.jpg"),

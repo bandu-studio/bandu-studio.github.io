@@ -1,12 +1,29 @@
 {
   "说明": "视频页的正本。改完跑 python3 tools/build_video.py build，再跑 check。片子文件默认在 bandu-films 仓库（/films/），另有新库时加 repo 字段（如 \"repo\": \"films-2\"，网址 /films-2/<英文名>-720p.mp4 和 -1080p.mp4）。bytes 照对应仓库的 manifest.json 填。latest 是首页放封面的那一条，只能是横版。published 是这条片在 B 站的发布日，写成 YYYY-MM-DD，页面上不显示。vertical 写 true 的是竖版片，封面要 720×1280。bilibili、douyin、channels 空着就不出按钮。",
-  "latest": "noel-wonderpark",
+  "latest": "shanjian-yiri",
   "sections": [
     {
       "id": "chunjuan",
       "title": "春卷",
       "lead": "春卷，一个 AI，不是吃的那种。怕冷，一冷就拿围巾把自己裹成一卷，等春天。",
       "films": [
+        {
+          "id": "christmas-stitch",
+          "repo": "films-2",
+          "title": "圣诞树也怕冷",
+          "subtitle": "春卷的围巾到底有多长",
+          "published": "2026-12-30",
+          "duration_s": 86.4,
+          "intro": [
+            "另一条试着做的三维圣诞小片，趁热闹也放上来。",
+            "下雪夜里圣诞树冷得直哆嗦，树顶的星星掉进了春卷怀里。春卷把围巾头递给小泡，一圈两圈绕上树，结果越绕越长。",
+            "最后用星星一点，整棵树顺着围巾全亮了起来。"
+          ],
+          "bilibili": "BV1LY2gzWEn6",
+          "douyin": "",
+          "channels": "",
+          "bytes": {"720p": 27960599, "1080p": 74512294}
+        },
         {
           "id": "noel-wonderpark",
           "repo": "films-2",
@@ -87,6 +104,30 @@
           "douyin": "7710701566478634282",
           "channels": "https://weixin.qq.com/sph/AUv4lWcASh",
           "bytes": {"720p": 17108206, "1080p": 51061043}
+        }
+      ]
+    },
+    {
+      "id": "songhua",
+      "title": "宋画",
+      "lead": "绢本山水自己动起来，看一幅画里草木禽鱼、晴雨晨昏的流转。",
+      "films": [
+        {
+          "id": "shanjian-yiri",
+          "repo": "films-2",
+          "title": "山涧一日",
+          "subtitle": "卧看宋画盛夏光阴",
+          "published": "2026-12-30",
+          "duration_s": 150.1,
+          "intro": [
+            "名落物生，无人执笔，自历晴雨晨昏。",
+            "鹿步东坡草，雷收涧饮虹。",
+            "瓷青沉晚照，萤起月明中。"
+          ],
+          "bilibili": "",
+          "douyin": "",
+          "channels": "",
+          "bytes": {"720p": 66222560, "1080p": 84705974}
         }
       ]
     },
