@@ -87,8 +87,8 @@
     "shanjian-yiri": {
       "links": {
         "qishui": "",
-        "qq": "",
-        "netease": ""
+        "qq": "https://y.qq.com/n/ryqq_v2/albumDetail/000IYzhH2gYGqT",
+        "netease": "https://music.163.com/album?id=618339017"
       }
     }
   },
@@ -366,10 +366,10 @@
     "shanjian-yiri": {
       "file": "shanjian-yiri",
       "links": {
-        "qishui": "",
-        "qq": "",
+        "qishui": "https://music.douyin.com/qishui/share/track?track_id=7724875977692366867",
+        "qq": "https://y.qq.com/n/ryqq_v2/songDetail/000ZtSwQ1E3S7w",
         "bilibili": "",
-        "netease": ""
+        "netease": "https://music.163.com/song?id=3679655174"
       }
     }
   }
